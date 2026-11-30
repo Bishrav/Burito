@@ -11,6 +11,8 @@ import stat
 import threading
 import uuid
 
+from .identity import CORE_IDENTITY_VERSION, canonical_identity_record, identity_digest
+
 MAX_MESSAGE_BYTES = 2400
 OPTIONS = {
     "tone": ("adaptive", "warm", "direct", "neutral"),
@@ -21,6 +23,13 @@ OPTIONS = {
     "style": ("natural", "structured", "coaching"),
 }
 DEFAULTS = {name: values[0] for name, values in OPTIONS.items()}
+OWNER_PROFILE_VERSION = 1
+OWNER_PROFILE_LIMITS = {
+    "owner_name": 80,
+    "preferred_language": 48,
+    "project_relationship": 80,
+    "personal_preferences": 500,
+}
 SESSION_NAME = re.compile(r"\b(?:my name (?:is|['’]s)|call me|you can call me)\s+(?!not\b|maybe\b|unknown\b)[\w'’-]{1,40}\b", re.IGNORECASE)
 
 
@@ -41,6 +50,23 @@ def profile(value):
         if option not in OPTIONS[name]:
             raise ValueError(f"Invalid {name} setting.")
     return {**DEFAULTS, **value}
+
+
+def validate_owner_profile(value):
+    if not isinstance(value, dict) or set(value) - OWNER_PROFILE_LIMITS.keys():
+        raise ValueError("Invalid owner profile.")
+    result = {}
+    for name, limit in OWNER_PROFILE_LIMITS.items():
+        item = value.get(name, "")
+        if not isinstance(item, str):
+            raise ValueError(f"Invalid {name} profile value.")
+        item = " ".join(item.split())
+        if len(item) > limit:
+            raise ValueError(f"{name.replace('_', ' ').capitalize()} is too long.")
+        result[name] = item
+    if len(json.dumps(result, ensure_ascii=False).encode()) > 1800:
+        raise ValueError("Owner profile is too large.")
+    return result
 
 
 def default_directory():
@@ -106,7 +132,29 @@ class Conversations:
                     id TEXT PRIMARY KEY, turn_id TEXT NOT NULL REFERENCES turns(id) ON DELETE CASCADE
                 );
                 CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS owner_profile (
+                    id INTEGER PRIMARY KEY CHECK(id=1), schema_version INTEGER NOT NULL,
+                    value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS protected_identity (
+                    id INTEGER PRIMARY KEY CHECK(id=1), schema_version INTEGER NOT NULL,
+                    record_json TEXT NOT NULL, digest TEXT NOT NULL CHECK(length(digest)=64)
+                );
             """)
+            self._protected_identity_version = db.execute("PRAGMA user_version").fetchone()[0]
+            db.execute("DROP TRIGGER IF EXISTS protected_identity_no_update")
+            db.execute("DROP TRIGGER IF EXISTS protected_identity_no_delete")
+            db.execute("DROP TRIGGER IF EXISTS protected_identity_no_reinsert")
+            db.executescript("""
+                CREATE TRIGGER protected_identity_no_update BEFORE UPDATE ON protected_identity
+                BEGIN SELECT RAISE(ABORT, 'protected project identity'); END;
+                CREATE TRIGGER protected_identity_no_delete BEFORE DELETE ON protected_identity
+                BEGIN SELECT RAISE(ABORT, 'protected project identity'); END;
+                CREATE TRIGGER protected_identity_no_reinsert BEFORE INSERT ON protected_identity
+                WHEN EXISTS (SELECT 1 FROM protected_identity WHERE id=1)
+                BEGIN SELECT RAISE(ABORT, 'protected project identity'); END;
+            """)
+            self._initialize_protected_identity(db)
             db.execute("UPDATE turns SET status='interrupted' WHERE status='running'")
 
     @contextmanager
@@ -117,6 +165,55 @@ class Conversations:
             db.execute("PRAGMA secure_delete=ON")
             with db:
                 yield db
+
+    def _initialize_protected_identity(self, db):
+        version = self._protected_identity_version
+        if version < 0:
+            self._protected_identity_error = "Unsupported protected identity database version."
+            return
+        row = db.execute("SELECT schema_version,record_json,digest FROM protected_identity WHERE id=1").fetchone()
+        if row is None and version == 0:
+            record = canonical_identity_record()
+            encoded = json.dumps(record, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+            db.execute("INSERT INTO protected_identity VALUES(1,?,?,?)",
+                       (CORE_IDENTITY_VERSION, encoded, identity_digest(record)))
+            db.execute(f"PRAGMA user_version={CORE_IDENTITY_VERSION}")
+            self._protected_identity_error = None
+            return
+        self._protected_identity_error = self._identity_row_error(row)
+        if self._protected_identity_error is None and version == 0:
+            db.execute(f"PRAGMA user_version={CORE_IDENTITY_VERSION}")
+
+    @staticmethod
+    def _identity_row_error(row):
+        if row is None:
+            return "Protected project identity record is missing."
+        try:
+            stored = json.loads(row["record_json"])
+        except (TypeError, ValueError):
+            return "Protected project identity record is invalid."
+        canonical = canonical_identity_record()
+        if (row["schema_version"] != CORE_IDENTITY_VERSION or stored != canonical
+                or row["digest"] != identity_digest(stored)):
+            return "Stored project identity does not match the canonical application identity."
+        return None
+
+    def verify_protected_identity(self):
+        """Compare the stored mirror to code-owned facts; return no stored text."""
+        try:
+            with self.connect() as db:
+                version = db.execute("PRAGMA user_version").fetchone()[0]
+                row = db.execute("SELECT schema_version,record_json,digest FROM protected_identity WHERE id=1").fetchone()
+            error = ("Unsupported protected identity database version." if version < 0
+                     else self._identity_row_error(row))
+        except sqlite3.Error:
+            error = "Protected project identity could not be verified."
+        self._protected_identity_error = error
+        return {"ok": error is None, **({"error": error} if error else {})}
+
+    @staticmethod
+    def protected_identity():
+        return canonical_identity_record()
 
     def _require(self, db, conversation):
         row = db.execute("SELECT * FROM conversations WHERE id=?", (identifier(conversation),)).fetchone()
@@ -179,6 +276,28 @@ class Conversations:
                 return settings
             row = db.execute("SELECT value FROM preferences WHERE id=1").fetchone()
             return json.loads(row[0]) if row else DEFAULTS.copy()
+
+    def owner_profile(self):
+        with self.connect() as db:
+            row = db.execute("SELECT schema_version,value FROM owner_profile WHERE id=1").fetchone()
+        if row is None:
+            return {"schema_version": OWNER_PROFILE_VERSION, **validate_owner_profile({})}
+        if row["schema_version"] != OWNER_PROFILE_VERSION:
+            raise ValueError("Unsupported owner profile schema version.")
+        return {"schema_version": OWNER_PROFILE_VERSION,
+                **validate_owner_profile(json.loads(row["value"]))}
+
+    def set_owner_profile(self, value):
+        saved = validate_owner_profile(value)
+        with self.connect() as db:
+            db.execute("INSERT OR REPLACE INTO owner_profile VALUES(1,?,?)",
+                       (OWNER_PROFILE_VERSION, json.dumps(saved, ensure_ascii=False)))
+        return {"schema_version": OWNER_PROFILE_VERSION, **saved}
+
+    def clear_owner_profile(self):
+        with self.connect() as db:
+            db.execute("DELETE FROM owner_profile WHERE id=1")
+        return self.owner_profile()
 
     def abandon(self, request_id):
         with self._recovery_lock:

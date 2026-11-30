@@ -1,6 +1,7 @@
 """Loopback-only web console with a narrow Eve conversation API."""
 
 from contextlib import ExitStack
+import hashlib
 import http.client
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -16,18 +17,42 @@ import tempfile
 import threading
 from urllib.parse import parse_qs, urlsplit
 
+from . import __version__
 from .chat import ROOT
 from .conversation_api import ConversationAPI
 from .conversations import default_directory, open_store
-from .memory import BRAIN_DATA, BRAIN_MOUNT, BRAIN_UUID, Memory, brain_available
+from .identity import runtime_identity
+from .memory import (BRAIN_DATA, BRAIN_MOUNT, BRAIN_UUID, Memory, brain_available,
+                     brain_status, data_directory)
 from .notifications import notify_chat_complete
+from .projects import Projects
 from .runtime_lock import acquire_runtime_lock
 from .speech import ALLOWED_LANGUAGES, MAX_AUDIO_BYTES, SpeechUnavailable, available as speech_available, transcribe
+from .synthesis import SynthesisUnavailable, available as synthesis_available, synthesize
 
 LOOPBACK = "127.0.0.1"
 EVE_PORT = 2000
 BRIDGE_PORT = 2001
 MAX_BODY = 20_000
+
+
+def source_build_id():
+    digest = hashlib.sha256()
+    sources = [*(ROOT / "burito").rglob("*.py"),
+               *(ROOT / "runtime" / "agent").rglob("*.md"),
+               *(ROOT / "runtime" / "agent").rglob("*.ts"),
+               *(ROOT / "runtime" / "lib").rglob("*.mjs"),
+               *(ROOT / "ui").rglob("*.js"), *(ROOT / "ui").rglob("*.mjs"),
+               *(ROOT / "ui").rglob("*.html"), *(ROOT / "ui").rglob("*.css")]
+    for path in sorted((path for path in sources if path.is_file()), key=lambda path: path.relative_to(ROOT).as_posix()):
+        digest.update(path.relative_to(ROOT).as_posix().encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()[:16]
+
+
+SOURCE_BUILD_ID = source_build_id()
 
 
 def runtime_request(port, path, *, body=None, token=None, timeout=2, host=LOOPBACK):
@@ -65,10 +90,28 @@ def local_status(endpoint, model, token, eve_port=EVE_PORT, bridge_port=BRIDGE_P
         isinstance(row, dict) and row.get("name") in (model, name) for row in models
     )
     return {
+        "runtimeVersion": __version__, "sourceBuildId": SOURCE_BUILD_ID,
         "status": "ready" if eve and bridge and installed else "unavailable",
         "eve": eve, "bridge": bridge, "ollama": ollama, "modelInstalled": installed,
         "model": model, "transcriptionAvailable": speech_available(),
+        "synthesisAvailable": synthesis_available(),
     }
+
+
+def model_details(endpoint, model):
+    """Return only bounded Ollama model metadata; this is optional identity evidence."""
+    try:
+        status, data = runtime_request(endpoint.port or 11434, "/api/show",
+                                       body=json.dumps({"name": model}), timeout=3,
+                                       host=endpoint.hostname)
+    except (OSError, ValueError, http.client.HTTPException):
+        return {}
+    details = data.get("details") if status == 200 and isinstance(data, dict) else None
+    if not isinstance(details, dict):
+        return {}
+    return {key: details[key] for key in
+            ("family", "parent_model", "parameter_size", "quantization_level")
+            if isinstance(details.get(key), str) and len(details[key]) <= 80}
 
 
 class BuritoHandler(ConversationAPI, SimpleHTTPRequestHandler):
@@ -88,6 +131,8 @@ class BuritoHandler(ConversationAPI, SimpleHTTPRequestHandler):
         self.send_header("Permissions-Policy", "microphone=(self), camera=()")
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'")
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
     def send_json(self, status, data):
@@ -121,7 +166,32 @@ class BuritoHandler(ConversationAPI, SimpleHTTPRequestHandler):
                                   getattr(self.server, "eve_port", EVE_PORT),
                                   getattr(self.server, "bridge_port", BRIDGE_PORT),
                                   getattr(self.server, "eve_process", None))
+            status["identityIntegrity"] = self.server.conversations.verify_protected_identity()
+            status["identity"] = getattr(self.server, "identity", {})
+            status["brainStatus"] = brain_status()
+            status["storageMode"] = getattr(self.server, "storage_mode", "portable")
             self.send_json(200 if status["status"] == "ready" else 503, status)
+        elif self.path == "/api/memory":
+            try:
+                records = self.server.memory.list()
+            except (OSError, ValueError, sqlite3.Error) as error:
+                self.send_json(503, {"error": f"Memory is unavailable: {error}"})
+            else:
+                self.send_json(200, {"records": [
+                    {key: row.get(key) for key in ("id", "category", "content", "source",
+                                                   "verification", "confidence", "created_at")}
+                    for row in records[-30:]
+                ]})
+        elif self.path == "/api/projects":
+            if not self.server.project_context:
+                self.send_json(403, {"error": "Project context is not enabled for this runtime."})
+            else:
+                try:
+                    projects = Projects(self.server.memory).list()
+                except (OSError, ValueError, sqlite3.Error) as error:
+                    self.send_json(503, {"error": f"Project context is unavailable: {error}"})
+                else:
+                    self.send_json(200, {"projects": projects[-30:]})
         elif not self.conversation_route("GET"):
             super().do_GET()
 
@@ -240,6 +310,30 @@ class BuritoHandler(ConversationAPI, SimpleHTTPRequestHandler):
             else:
                 self.send_json(200, {"text": result, "language": language or "en"})
             return
+        if self.path == "/api/synthesize":
+            data = self.json_request()
+            if data is None:
+                return
+            if set(data) - {"text"}:
+                self.send_json(400, {"error": "Unsupported speech synthesis option."})
+                return
+            try:
+                audio = synthesize(data.get("text"))
+            except SynthesisUnavailable as error:
+                self.send_json(503, {"error": str(error)})
+            except (TypeError, ValueError) as error:
+                self.send_json(400, {"error": str(error)})
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(len(audio)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                try:
+                    self.wfile.write(audio)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+            return
         if self.path != "/api/chat":
             self.send_json(404, {"error": "Unknown Burito route."})
             return
@@ -277,7 +371,8 @@ def _terminate_web(_signum, _frame):
 def serve(model, context_tokens, port=8765, lesson="home.honesty", include_personal=False,
           include_system=False, include_activity=False, include_feedback=False,
           include_project=False, include_suggestions=False, include_experiences=False,
-          include_academy=False, temporary_data=False, notify=False, conversation_dir=None):
+          include_academy=False, temporary_data=False, notify=False, conversation_dir=None,
+          storage_mode="portable"):
     from .context import build_context
     from .school import School
 
@@ -290,7 +385,9 @@ def serve(model, context_tokens, port=8765, lesson="home.honesty", include_perso
     model = model.strip()
     if not model or not 4096 <= context_tokens <= 131072:
         raise ValueError("Choose an installed local model and a valid context size.")
-    if not temporary_data and not brain_available():
+    if storage_mode not in {"standalone", "portable"}:
+        raise ValueError("Choose standalone or portable storage; temporary mode is a separate isolated option.")
+    if not temporary_data and storage_mode == "portable" and not brain_available():
         raise ValueError("Burito Brain drive is unavailable. Mount it or use --temporary-data for an isolated session.")
     runtime = ROOT / "runtime"
     env = os.environ.copy()
@@ -309,7 +406,7 @@ def serve(model, context_tokens, port=8765, lesson="home.honesty", include_perso
     with ExitStack() as stack:
         lock_fd = acquire_runtime_lock(runtime)
         stack.callback(os.close, lock_fd)
-        directory = BRAIN_DATA
+        directory = BRAIN_DATA if storage_mode == "portable" else data_directory("standalone")
         if temporary_data:
             directory = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="burito-web-")))
         if conversation_dir is not None:
@@ -325,6 +422,10 @@ def serve(model, context_tokens, port=8765, lesson="home.honesty", include_perso
         while checkout.parent.name == ".tools":
             checkout = checkout.parent.parent
         store = stack.enter_context(open_store(conversation_data, checkout))
+        identity_integrity = store.verify_protected_identity()
+        if not identity_integrity["ok"]:
+            print(f"Burito protected identity integrity failure: {identity_integrity['error']}",
+                  file=sys.stderr, flush=True)
         workflow_data = stack.enter_context(tempfile.TemporaryDirectory(prefix="burito-eve-", dir="/tmp"))
         memory = Memory(directory)
         if temporary_data:
@@ -334,6 +435,7 @@ def serve(model, context_tokens, port=8765, lesson="home.honesty", include_perso
                       include_project=include_project, include_suggestions=include_suggestions,
                       include_experiences=include_experiences, include_academy=include_academy,
                       include_knowledge=include_academy)
+        effective_storage_mode = "temporary" if temporary_data else storage_mode
         env.update({"BURITO_MODE": "local", "BURITO_LOCAL_MODEL": model,
                     "BURITO_CONTEXT_TOKENS": str(context_tokens), "BURITO_LESSON_ID": lesson,
                     "BURITO_INCLUDE_PERSONAL_MEMORY": "1" if include_personal else "0",
@@ -345,6 +447,7 @@ def serve(model, context_tokens, port=8765, lesson="home.honesty", include_perso
                     "BURITO_INCLUDE_EXPERIENCES": "1" if include_experiences else "0",
                     "BURITO_INCLUDE_ACADEMY": "1" if include_academy else "0",
                     "BURITO_INCLUDE_KNOWLEDGE": "1" if include_academy else "0",
+                    "BURITO_STORAGE_MODE": effective_storage_mode,
                     "BURITO_DATA_DIR": str(directory),
                     "BURITO_PC_ACCESS": "0", "BURITO_WEB_CONVERSATION": "1", "BURITO_PROJECT_ROOT": str(ROOT),
                     "BURITO_PYTHON": sys.executable, "EVE_TELEMETRY_DISABLED": "1",
@@ -353,7 +456,14 @@ def serve(model, context_tokens, port=8765, lesson="home.honesty", include_perso
         server = stack.enter_context(ThreadingHTTPServer((LOOPBACK, port), BuritoHandler))
         server.endpoint, server.model, server.token = endpoint, model, secrets.token_urlsafe(32)
         server.notify, server.conversations = notify, store
+        server.memory, server.project_context = memory, include_project
+        server.storage_mode = effective_storage_mode
+        server.identity_integrity = identity_integrity
         server.context_tokens = context_tokens
+        server.identity = runtime_identity(
+            model, model_details(endpoint, model), transcription=speech_available(),
+            synthesis=synthesis_available(), personal_memory=include_personal,
+            projects=include_project, experiences=include_experiences, academy=include_academy)
         with socket.socket() as eve_socket, socket.socket() as bridge_socket:
             eve_socket.bind((LOOPBACK, 0))
             bridge_socket.bind((LOOPBACK, 0))

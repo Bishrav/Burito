@@ -8,8 +8,32 @@ import time
 from urllib.parse import parse_qs, urlsplit
 
 from .conversations import Conflict, OPTIONS, identifier
+from .identity import protected_creator_response
 
 MAX_REPLY_BYTES = 64_000
+GENERIC_CLOSING = re.compile(
+    r"\s*(?:"
+    r"how can i (?:assist|help)(?: you)?(?: today| this (?:morning|afternoon|evening))?[.!?]?|"
+    r"let me know how i can (?:assist|help)(?: you)?(?: today| this (?:morning|afternoon|evening))?[.!?]?|"
+    r"if you(?:'d| would) like, i can (?:help|assist)[.!?]?|"
+    r"i(?:'m| am) here and ready to (?:help|assist)(?: you)?[.!?]?|"
+    r"let me know if you(?:'d| would) like to (?:continue|explore)[.!?]?|"
+    r"let me know what you(?:'d| would) like to (?:discuss|talk about|explore)[.!?]?|"
+    r"would you like to proceed with (?:that|this|the conversation)[^?]*\??"
+    r")\s*$",
+    re.IGNORECASE,
+)
+
+
+def trim_generic_closing(reply):
+    """Drop only a recognized stock service offer at the very end of a reply."""
+    cleaned = reply.rstrip()
+    while True:
+        shortened = GENERIC_CLOSING.sub("", cleaned).rstrip()
+        if shortened == cleaned:
+            break
+        cleaned = shortened
+    return cleaned or reply
 
 
 DESKTOP_COMMAND = re.compile(
@@ -29,7 +53,7 @@ class ConversationAPI:
     def conversation_route(self, method):
         target = urlsplit(self.path)
         base = "/api/conversations"
-        if target.path not in (base, "/api/personality", "/api/turns", "/api/stop") and not target.path.startswith(base + "/"):
+        if target.path not in (base, "/api/personality", "/api/owner-profile", "/api/turns", "/api/stop") and not target.path.startswith(base + "/"):
             return False
         try:
             store = self.server.conversations
@@ -58,6 +82,15 @@ class ConversationAPI:
                 if body is not None:
                     settings = store.settings(body if method == "POST" else None)
                     self.send_json(200, {"settings": settings, "options": OPTIONS})
+            elif target.path == "/api/owner-profile" and method in ("GET", "POST", "DELETE"):
+                if method == "GET":
+                    self.send_json(200, {"profile": store.owner_profile()})
+                elif method == "DELETE":
+                    self.send_json(200, {"profile": store.clear_owner_profile()})
+                else:
+                    body = self.json_request()
+                    if body is not None:
+                        self.send_json(200, {"profile": store.set_owner_profile(body)})
             elif method == "POST" and target.path in ("/api/turns", "/api/stop"):
                 body = self.json_request()
                 if body is not None:
@@ -95,6 +128,17 @@ class ConversationAPI:
             self.send_json(200, {"duplicate": True, "turnId": turn_id})
             return
 
+        identity_reply = protected_creator_response(message)
+        if identity_reply:
+            try:
+                store.record(request_id, identity_reply, "completed")
+            except sqlite3.Error:
+                store.abandon(request_id)
+                raise
+            self.send_json(200, {"reply": identity_reply, "status": "completed",
+                                 "turnId": turn_id, "identityResponse": True})
+            return
+
         if DESKTOP_COMMAND.match(message):
             reply = "I can’t control desktop apps from this web chat. No action was taken."
             try:
@@ -125,7 +169,12 @@ class ConversationAPI:
             if not self.eve_alive():
                 raise OSError("This web session’s Eve process stopped.")
             context, budget = store.context(conversation, message, self.server.context_tokens)
-            payload = {"requestId": request_id, "message": message, "context": context, "personality": store.settings()}
+            owner_profile = store.owner_profile()
+            if not any(value for key, value in owner_profile.items() if key != "schema_version"):
+                owner_profile = None
+            payload = {"requestId": request_id, "message": message, "context": context,
+                       "personality": store.settings(), "identity": getattr(self.server, "identity", {}),
+                       "owner_profile": owner_profile}
             upstream.request("POST", "/stream", json.dumps(payload, ensure_ascii=False).encode(),
                              {"Content-Type": "application/json", "Authorization": f"Bearer {self.server.token}"})
             response = upstream.getresponse()
@@ -186,6 +235,8 @@ class ConversationAPI:
 
         status = final["status"]
         reply = reply.encode()[:MAX_REPLY_BYTES].decode(errors="ignore")
+        if status == "completed":
+            reply = trim_generic_closing(reply)
         try:
             store.record(request_id, reply, status, final.get("metrics"))
         except sqlite3.Error:

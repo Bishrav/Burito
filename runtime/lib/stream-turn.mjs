@@ -5,6 +5,10 @@ export async function streamTurn(client, payload, response, turn) {
   let firstText, inputTokens, outputTokens, modelStarted, modelSettled, finishReason;
   const parts = new Map();
   const deadline = AbortSignal.timeout(120_000);
+  const contextBreakdownBytes = Object.fromEntries([
+    ['conversationReference', payload.context], ['identity', payload.identity],
+    ['communicationPreferences', payload.personality], ['ownerProfile', payload.owner_profile],
+  ].map(([name, value]) => [name, Buffer.byteLength(JSON.stringify(value ?? null))]));
   const emit = (event) => {
     if (!response.destroyed) response.write(JSON.stringify(event) + '\n');
   };
@@ -16,9 +20,12 @@ export async function streamTurn(client, payload, response, turn) {
       clientContext: {
         conversation_reference_data: payload.context,
         communication_preferences: payload.personality,
+        burito_identity: payload.identity,
+        owner_profile: payload.owner_profile,
       },
     }, {signal: deadline});
     turn.session = session;
+    emit({type: 'context', breakdownBytes: contextBreakdownBytes});
     if (turn.stopRequested) await cancelTurn(turn);
     for await (const event of delivery.stream({signal: deadline})) {
       switch (event.type) {
