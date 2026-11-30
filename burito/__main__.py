@@ -25,6 +25,10 @@ from academy.progress import AcademyProgress, STAGES as ACADEMY_STAGES
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Burito foundation: diagnostics and local memory")
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        argv = ["tui"]
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="Read-only readiness report; no network calls")
     commands.add_parser("init", help="Create private local memory storage")
@@ -259,6 +263,8 @@ def main(argv=None):
     web.add_argument("--notify", action="store_true", help="Show a generic desktop notification for successful replies")
     web.add_argument("--conversation-dir", help="Absolute private transcript directory outside the checkout")
     web.add_argument("--temporary-data", action="store_true", help="Use an isolated temporary lesson database")
+    web.add_argument("--storage-mode", choices=("portable", "standalone"), default="portable",
+                     help="Use the verified external brain (default) or persistent XDG application data")
     web.add_argument("--lesson", default="home.honesty")
     web.add_argument("--include-project", action="store_true",
                      help="Include saved project records in web chat")
@@ -271,6 +277,10 @@ def main(argv=None):
     web.add_argument("--include-feedback", action="store_true")
     web.add_argument("--include-suggestions", action="store_true")
     web.add_argument("--include-activity", action="store_true")
+    tui = commands.add_parser("tui", help="Start the native terminal companion")
+    tui.add_argument("--url", default="http://127.0.0.1:8765")
+    tui.add_argument("--model", default="burito-local:latest")
+    tui.add_argument("--context-tokens", type=int, default=8192)
     commands.add_parser("access-bridge", help=argparse.SUPPRESS)
     pc = commands.add_parser("pc", help="Local computer inventory and metadata changes")
     pc_commands = pc.add_subparsers(dest="pc_command", required=True)
@@ -336,7 +346,18 @@ def main(argv=None):
                   include_experiences=args.include_experiences, include_academy=args.include_academy,
                   include_feedback=args.include_feedback,
                   include_suggestions=args.include_suggestions, include_activity=args.include_activity,
-                  temporary_data=args.temporary_data, notify=args.notify, conversation_dir=args.conversation_dir)
+                  temporary_data=args.temporary_data, notify=args.notify, conversation_dir=args.conversation_dir,
+                  storage_mode=args.storage_mode)
+        elif args.command == "tui":
+            try:
+                from .tui import run
+            except ModuleNotFoundError as error:
+                if error.name not in {"textual", "rich", "markdown_it", "mdit_py_plugins", "linkify_it"}:
+                    raise
+                print("Native TUI dependencies are missing. Install them in the managed environment with: "
+                      ".venv/bin/python -m pip install -r requirements/tui.lock", file=sys.stderr)
+                return 1
+            return run(args.url, args.model, args.context_tokens)
         elif args.command == "pc":
             if args.pc_command == "enable":
                 print(enable())

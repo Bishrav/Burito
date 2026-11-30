@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+script_path=$(readlink -f -- "${BASH_SOURCE[0]}")
+repo_root=$(cd -- "$(dirname -- "$script_path")/.." && pwd)
+python=${BURITO_PYTHON:-"$repo_root/.venv/bin/python"}
+if [[ ! -x "$python" ]]; then
+  echo "Burito's managed Python environment is missing. Run: bash scripts/setup-environment.sh --python" >&2
+  exit 1
+fi
+exec "$python" -m burito "$@"
