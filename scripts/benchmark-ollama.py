@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import statistics
 import subprocess
 import threading
@@ -9,6 +10,14 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 ENDPOINT = "http://127.0.0.1:11434"
 HTTP = build_opener(ProxyHandler({}))
+
+
+def recalls_marker(reply, marker):
+    answer = reply.strip().casefold().strip("\"' .")
+    if answer == marker:
+        return True
+    match = re.search(r"\bcode word(?:\s+(?:is|was))?\s*[\"']?([a-z]+)", reply.casefold())
+    return bool(match and match.group(1) == marker)
 
 
 def api(path, payload=None):
@@ -37,11 +46,13 @@ def memory_sample():
 
 def benchmark(model, context, runs):
     def generate(prompt, limit):
-        return api("/api/generate", {
-            "model": model, "prompt": prompt, "stream": False, "think": False,
+        response = api("/api/chat", {
+            "model": model, "messages": [{"role": "user", "content": prompt}],
+            "stream": False, "think": False,
             "keep_alive": "5m",
             "options": {"num_ctx": context, "num_predict": limit, "temperature": 0, "seed": 42},
         })
+        return {**response, "response": response["message"]["content"]}
 
     api("/api/generate", {"model": model, "keep_alive": 0})
     baseline_ram, baseline_vram = memory_sample()
@@ -64,7 +75,7 @@ def benchmark(model, context, runs):
         # The repeated common words tokenize to roughly one token each.
         filler = " blue green yellow orange" * ((context - 512) // 4)
         reply = generate(f"Remember the code word {marker}. Ignore the filler.{filler}\n"
-                         "What was the code word? Answer with the word only.", 32)
+                         "What was the code word? Answer with that single word only.", 128)
         loaded = api("/api/ps")["models"]
         placement = next(entry for entry in loaded if entry["name"] == model)
         samples.append(memory_sample())
@@ -78,7 +89,7 @@ def benchmark(model, context, runs):
         "allocated_context": placement.get("context_length"),
         "long_prompt_tokens": reply["prompt_eval_count"],
         "recall_response": reply["response"].strip(),
-        "recall_passed": reply["response"].strip().casefold().rstrip(".") == marker,
+        "recall_passed": recalls_marker(reply["response"], marker),
         "cold_load_seconds": round(cold["load_duration"] / 1e9, 2),
         "generation_tokens_per_second_median": round(statistics.median(rates), 1),
         "host_ram_used_baseline_mib": baseline_ram,
