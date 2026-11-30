@@ -15,8 +15,11 @@ from datetime import datetime, timezone
 from .brain_manifest import (DATABASE_SCHEMA_VERSION, ensure as ensure_brain_manifest,
                              record_database_schema)
 
-BRAIN_MOUNT = Path("/mnt/burito-brain")
+_DEFAULT_BRAIN_MOUNT = Path("/mnt/burito-brain")
+BRAIN_MOUNT = Path(os.environ.get("BURITO_BRAIN_MOUNT", _DEFAULT_BRAIN_MOUNT))
 BRAIN_UUID = "9428a980-24a6-45b2-a0a6-5e057c819406"
+if os.environ.get("BURITO_BRAIN_MOUNT"):
+    BRAIN_UUID = os.environ.get("BURITO_BRAIN_UUID", "")
 BRAIN_DATA = BRAIN_MOUNT / "memory"
 MEMORY_CATEGORIES = frozenset({"semantic", "episodic", "procedural", "personal",
                                "preference", "project", "prospective", "experience",
@@ -45,6 +48,10 @@ class _PinnedConnection(sqlite3.Connection):
 
 
 def brain_status():
+    if not BRAIN_UUID:
+        return "identity_not_configured"
+    if BRAIN_MOUNT.is_symlink():
+        return "invalid_mount_path"
     try:
         result = subprocess.run(
             ["findmnt", "--mountpoint", str(BRAIN_MOUNT), "--noheadings", "--output", "UUID,FSTYPE,OPTIONS"],
@@ -144,9 +151,23 @@ def _upgrade_schema(connection):
     return True
 
 
-def data_directory():
+def data_directory(mode=None):
+    mode = mode or os.environ.get("BURITO_STORAGE_MODE", "portable")
+    if mode not in {"standalone", "portable", "temporary"}:
+        raise ValueError("Choose standalone, portable, or temporary storage.")
     override = os.environ.get("BURITO_DATA_DIR")
-    path = Path(override) if override else BRAIN_DATA
+    if mode == "temporary":
+        if not override:
+            raise ValueError("Temporary storage is available only inside an isolated runtime session.")
+        path = Path(override)
+    elif mode == "standalone":
+        path = Path(override) if override else Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "burito"
+        if path.resolve().is_relative_to(BRAIN_MOUNT.resolve()):
+            raise ValueError("Standalone storage must not use the portable brain directory.")
+    else:
+        path = Path(override) if override else BRAIN_DATA
+        if not path.is_relative_to(BRAIN_MOUNT):
+            raise ValueError("Portable storage must remain inside the verified Burito Brain mount.")
     if not path.is_absolute():
         raise ValueError("Burito data directory must be an absolute path")
     return path

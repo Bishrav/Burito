@@ -53,7 +53,8 @@ class AcademyProgressTests(unittest.TestCase):
 
     def test_cli_progress_survives_a_separate_process(self):
         with tempfile.TemporaryDirectory() as directory:
-            env = {**os.environ, "BURITO_DATA_DIR": str(Path(directory) / "memory")}
+            env = {**os.environ, "BURITO_STORAGE_MODE": "standalone",
+                   "BURITO_DATA_DIR": str(Path(directory) / "memory")}
             run = lambda *args: subprocess.run([sys.executable, "-m", "burito", *args],
                 cwd=ROOT, env=env, check=True, capture_output=True, text=True)
             run("academy", "record", "math.vectors", "Vectors",

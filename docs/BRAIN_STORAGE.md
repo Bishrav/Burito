@@ -1,7 +1,40 @@
 # BURITO_BRAIN storage and recovery
 
+## Runtime storage modes
+
+The current web runtime has three paths:
+
+- **Portable** remains the compatibility default and requires the verified
+  BURITO_BRAIN UUID, ext4 filesystem and read/write mount. It does not fall
+  back when the brain is missing.
+- **Standalone** is available with
+  `./scripts/burito web --storage-mode standalone`. It stores persistent memory
+  under `$XDG_DATA_HOME/burito` (or `~/.local/share/burito`) and keeps
+  conversations in the existing XDG state directory. It refuses a data path
+  inside the portable brain so the two modes do not silently share records.
+- **Temporary** remains available with `--temporary-data`; its memory and
+  transcript data live in an isolated temporary directory removed at shutdown.
+
+The default stays portable in this release to preserve existing owner setups.
+New installations should choose standalone explicitly until a setup flow can
+persist a selected mode. Portable deployments may set `BURITO_BRAIN_MOUNT` and
+`BURITO_BRAIN_UUID` together before startup; the process verifies that exact
+mount point, UUID, ext4 filesystem, read/write state and brain manifest. A
+custom mount without its expected UUID fails closed. `BURITO_DATA_DIR`
+overrides must remain inside the verified mount. No storage error silently
+switches persistent writes to another location. Off-machine backup and
+recovery remains deferred infrastructure work.
+
+The brain stores installation data, not Burito's authoritative project
+identity. The original creator, Bishrav Shiwakoti, is defined in trusted
+application code and mirrored in the conversation database with integrity
+validation; owner profile and memory operations cannot edit it. An installation
+can use standalone or temporary storage without changing that project fact.
+These application checks do not prevent an operator who controls the code or
+host from changing it.
+
 The verified ext4 filesystem is labeled `BURITO_BRAIN`, UUID
-`9428a980-24a6-45b2-a0a6-5e057c819406`, mounted at `/mnt/burito-brain`.
+`<owner-local brain filesystem UUID>`, mounted at the configured brain mount.
 The existing `/memory` directory is the SQLite data location; `/manifest` is
 available for the portable identity record. See the [migration guide](NEW_LINUX_MIGRATION.md).
 
@@ -12,10 +45,10 @@ CRC/read errors and disconnects. That observation was superseded after moving
 the drive to a USB 3.0 connection.
 
 The latest host check identifies WDC WD40NPJZ-00CCDT0, serial
-`WD-WX12D25FPSS5`, on `/dev/sda1` with 4.00 TB nominal capacity (3.64 TiB).
-`findmnt` verifies UUID `9428a980-24a6-45b2-a0a6-5e057c819406`, ext4, and
-`rw,noatime` at `/mnt/burito-brain`; `findmnt --verify --verbose` reports zero
-errors and warnings. The mount root is burito-owned mode 700. `df` reports
+`<physical drive serial omitted>`, on the brain partition with 4.00 TB nominal capacity (3.64 TiB).
+`findmnt` verifies UUID `<owner-local brain filesystem UUID>`, ext4, and
+`rw,noatime` at the configured brain mount; `findmnt --verify --verbose` reports zero
+errors and warnings. The mount root is owner-account-owned mode 700. `df` reports
 3.6 TiB available. The host kernel reports a SuperSpeed 5 Gbps connection and
 successful ext4 read/write mounts. Earlier USB 2.0 CRC errors remain in the
 boot log; after the SuperSpeed reconnect, no further read/CRC errors were
@@ -28,7 +61,7 @@ uncorrectable sectors and UDMA CRC errors, no logged SMART errors, 33 °C, and
 independently inspect the SMART log or start another test. An earlier Codex
 sandbox observation reported the expected brain UUID as read-only. A later
 host-scoped check on 2026-11-27 confirmed that this was a sandbox restriction:
-both `/home` and `/mnt/burito-brain` are read/write on the physical host. No
+both the home filesystem and the configured brain mount are read/write on the physical host. No
 mount settings were changed. An authorized scratch test wrote 163,840
 synthetic bytes to a unique file, fsynced it, read it back with a matching
 SHA-256, removed only that file, and fsynced the mount directory. No existing
@@ -109,30 +142,30 @@ files.
 
 ## 2026-11-27 release-candidate recheck
 
-Read-only inspection again confirmed `/dev/sda1`, ext4 UUID
-`9428a980-24a6-45b2-a0a6-5e057c819406`, and about 3.6 TiB free. The mount was
+Read-only inspection again confirmed the brain partition, ext4 UUID
+`<owner-local brain filesystem UUID>`, and about 3.6 TiB free. The mount was
 `ro`; `burito doctor` reported `read_only` and did not open a durable database
 for writing. SQLite read-only checks returned schema 2, `integrity_check=ok`,
 and six rows, all Academy progress records. No memory text was read. The live
 database is 98,304 bytes.
 
-The initial sandbox-only check saw `/home` and `/mnt/burito-brain` as
+The initial sandbox-only check saw the home filesystem and the configured brain mount as
 read-only. See the host-scoped verification below for the actual host state and
 backup result. The proposed destination's parent was on the separate NVMe with
 about 67 GiB free and had no symlink components.
 
 ### 2026-11-27 host-access and independent backup verification
 
-Host-scoped inspection showed `/home` read/write Btrfs on Kingston `nvme0n1p8`
-(filesystem UUID `5c077186-8501-4863-9055-2ff6f68980a5`) and BURITO_BRAIN
-read/write ext4 on the physically separate WDC `WD40NPJZ-00CCDT0` (`/dev/sda1`,
+Host-scoped inspection showed the home filesystem read/write Btrfs on Kingston `internal NVMe partition`
+(filesystem UUID `<owner-local internal filesystem UUID>`) and BURITO_BRAIN
+read/write ext4 on the physically separate WDC `WD40NPJZ-00CCDT0` (the brain partition,
 expected UUID). The backup target's parent resolved without symlinks, was
-burito-owned, and had about 67 GiB free. With owner approval,
-`/home/burito/.local/share/burito-backups` was created mode 700. It is on the
+owner-account-owned, and had about 67 GiB free. With owner approval,
+`owner-private backup directory on the independent NVMe` was created mode 700. It is on the
 separate NVMe, not the brain HDD.
 
 `Memory.backup` produced
-`/home/burito/.local/share/burito-backups/brain-20261127T160923.sqlite3`
+`timestamped SQLite backup artifact on the independent NVMe`
 (98,304 bytes, mode 600) and its owner-only manifest. The manifest checksum,
 schema v2, brain UUID and SQLite integrity all verified. The live database
 contains six Academy progress records and no other memory categories; no

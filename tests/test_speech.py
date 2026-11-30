@@ -2,12 +2,26 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import wave
 from unittest.mock import patch
 
 from burito import speech
 
 
 class SpeechTests(unittest.TestCase):
+    def test_discovers_whisper_cli_from_a_sibling_worktree(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace_tools = Path(root) / ".tools"
+            current = workspace_tools / "phase-4b-current"
+            current_default = current / ".tools/whisper.cpp/build/bin/whisper-cli"
+            installed = workspace_tools / "phase-4-sensory-intelligence/.tools/whisper.cpp/build/bin/whisper-cli"
+            installed.parent.mkdir(parents=True)
+            installed.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            installed.chmod(0o700)
+            with patch.object(speech, "REPOSITORY", current), \
+                    patch.object(speech, "DEFAULT_WHISPER", current_default):
+                self.assertEqual(speech._default_whisper_cli(), installed)
+
     def test_rejects_unsupported_audio_language_and_size_before_process(self):
         with patch("burito.speech.subprocess.run") as run:
             for audio, mime, language in [
@@ -62,7 +76,11 @@ class SpeechTests(unittest.TestCase):
             def run(command, **kwargs):
                 seen.append(command)
                 if command[0] == str(binaries["ffmpeg"]):
-                    Path(command[-1]).write_bytes(b"synthetic wav")
+                    with wave.open(str(command[-1]), "wb") as audio:
+                        audio.setnchannels(1)
+                        audio.setsampwidth(2)
+                        audio.setframerate(16000)
+                        audio.writeframes(b"\x01\x00" * 16000)
                 else:
                     prefix = Path(command[command.index("-of") + 1])
                     prefix.with_suffix(".txt").write_text("  synthetic transcript  ", encoding="utf-8")
@@ -81,6 +99,36 @@ class SpeechTests(unittest.TestCase):
             self.assertEqual(seen[1][seen[1].index("-l") + 1], "auto")
             self.assertFalse(Path(seen[0][-1]).exists())
             self.assertFalse(Path(seen[1][seen[1].index("-of") + 1] + ".txt").exists())
+
+    def test_exact_silence_returns_empty_without_whisper_hallucination(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            binaries = {}
+            for name in ("ffmpeg", "whisper-cli"):
+                path = root / name
+                path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+                path.chmod(0o700)
+                binaries[name] = path
+            model = root / "ggml-base.bin"
+            model.write_bytes(b"synthetic model marker")
+            seen = []
+
+            def run(command, **kwargs):
+                seen.append(command)
+                if command[0] == str(binaries["ffmpeg"]):
+                    with wave.open(str(command[-1]), "wb") as audio:
+                        audio.setnchannels(1)
+                        audio.setsampwidth(2)
+                        audio.setframerate(16000)
+                        audio.writeframes(b"\0\0" * 32000)
+
+            with patch.dict(os.environ, {
+                    "BURITO_FFMPEG": str(binaries["ffmpeg"]),
+                    "BURITO_WHISPER_CLI": str(binaries["whisper-cli"]),
+                    "BURITO_WHISPER_MODEL": str(model)}, clear=True), \
+                    patch("burito.speech.subprocess.run", side_effect=run):
+                self.assertEqual(speech.transcribe(b"synthetic silence", "audio/wav"), "")
+            self.assertEqual(len(seen), 1)
 
 
 if __name__ == "__main__":

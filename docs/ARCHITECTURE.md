@@ -3,6 +3,23 @@ See the [cognitive architecture map](COGNITIVE_ARCHITECTURE.md) for planned resp
 
 ## Current boundaries and next change
 
+## Protected project identity
+
+Burito's canonical project identity is defined in `burito/identity.py`; it
+separates the original creator, Bishrav Shiwakoti, from each installation's
+owner, project contributors and the developers of the selected language model.
+The private conversation database stores a versioned integrity-checked mirror
+and rejects ordinary SQL updates, deletes, and replacement inserts. Startup and
+readiness compare that mirror to the code-owned record. The local web chat
+handles direct creator questions and recognized attribution-change attempts
+deterministically. The Eve terminal chat currently relies on its trusted system
+instructions for answers and has no deterministic response intercept. Owner
+profiles and ordinary memory cannot set creator identity. This protects
+supported application paths and detects database inconsistency; it is not
+cryptographic immutability and cannot resist an attacker who changes the
+application code or operating system. Attribution confers no access or
+privileges on another installation.
+
 Python owns SQLite storage, retrieval and host operations. Eve assembles local
 context and proposes tool calls, with Ollama serving inference on loopback.
 Approval and host input validation are separate from the model. The desktop adapter selects Hyprland in its session and retains the KWin bridge.

@@ -11,9 +11,10 @@ if ! curl --silent --fail "$url/api/status" >/dev/null 2>&1; then
     echo "Burito web is starting; waiting for its local health endpoint..."
   else
     echo "Starting Burito’s local model and desktop console..."
-    (cd "$repo_root" && nohup setsid python3 -m burito web --model "${BURITO_WEB_MODEL:-burito-local:latest}" --context-tokens 8192 \
+    (cd "$repo_root" && nohup setsid bash -c 'printf "%s\\n" "$$" > "$1"; shift; exec "$@"' \
+      burito-web "$state_dir/web.pid" "$repo_root/scripts/burito" web --model "${BURITO_WEB_MODEL:-burito-local:latest}" --context-tokens 8192 \
       --include-project --include-experiences --include-academy \
-      >"$state_dir/web.log" 2>&1 </dev/null & echo $! >"$state_dir/web.pid")
+      >"$state_dir/web.log" 2>&1 </dev/null &)
   fi
   for _ in {1..90}; do
     if curl --silent --fail "$url/api/status" >/dev/null 2>&1; then break; fi

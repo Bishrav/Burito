@@ -80,7 +80,8 @@ class LearningTests(unittest.TestCase):
         self.assertTrue(self.memory.history(proposal["id"]))
 
     def test_cli_records_experience_and_lists_skill_proposal(self):
-        with patch.dict(os.environ, {"BURITO_DATA_DIR": self.temporary.name}):
+        with patch.dict(os.environ, {"BURITO_STORAGE_MODE": "standalone",
+                                     "BURITO_DATA_DIR": self.temporary.name}):
             output = StringIO()
             with redirect_stdout(output):
                 self.assertEqual(main([

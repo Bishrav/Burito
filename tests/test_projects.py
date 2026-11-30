@@ -93,7 +93,8 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(matches[1]["id"], weaker["id"])
 
     def test_project_continuity_survives_separate_cli_processes(self):
-        env = {**os.environ, "BURITO_DATA_DIR": str(Path(self.temporary.name) / "process-memory")}
+        env = {**os.environ, "BURITO_STORAGE_MODE": "standalone",
+               "BURITO_DATA_DIR": str(Path(self.temporary.name) / "process-memory")}
         def run(*args):
             return subprocess.run([sys.executable, "-m", "burito", *args], cwd=ROOT,
                                   env=env, check=True, capture_output=True, text=True)

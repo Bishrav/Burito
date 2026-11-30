@@ -17,6 +17,10 @@
 #settings { position: relative }
 #settings form { display: grid; gap: .5rem; margin-block: .5rem; min-width: 10rem }
 #settings label { display: flex; gap: .5rem; justify-content: space-between; align-items: center }
+#owner-profile fieldset { display: grid; gap: .55rem; border: 1px solid #425c67; border-radius: .4rem; padding: .7rem }
+#owner-profile label { display: grid; gap: .25rem; color: #aec1cb; font-size: .82rem }
+#owner-profile :is(input, textarea) { box-sizing: border-box; width: 100%; border: 1px solid #425c67; border-radius: .3rem; background: #111d24; color: #e0ebf0; padding: .45rem; font: inherit }
+#owner-profile small { max-width: 22rem; color: #aec1cb; line-height: 1.4 }
 #conversation .chat-message :is(p, ul, ol, blockquote, pre) { margin: .5rem 0; line-height: 1.55 }
 #conversation .chat-message pre { white-space: pre; overflow-x: auto; padding: .65rem; background: #101b20; border-radius: .35rem }
 #conversation .chat-message > p { white-space: pre-wrap }
@@ -27,11 +31,15 @@
 #conversation .chat-message .token-keyword { color: #b0c4ff }
 #conversation .chat-message .token-comment { color: #a9bac2 }
 #conversation .copy-text { font-size: .75rem; margin-block: .35rem }
+#conversation .speech-message-controls { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .25rem .75rem }
+#conversation .speech-message-controls button { border: 1px solid #425c67; border-radius: .35rem; background: #111d24; color: #e0ebf0; padding: .3rem .55rem; font: inherit; font-size: .75rem }
 #conversation .chat-message blockquote { border-inline-start: 2px solid #648e9d; padding-inline-start: .7rem }
 .voice-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; margin-top:.6rem; padding:.65rem; border:1px solid #29434b; border-radius:.4rem; background:#0a1419 }
 .voice-controls button, .voice-controls select { border:1px solid #425c67; border-radius:.35rem; background:#111d24; color:#e0ebf0; padding:.45rem .7rem; font:inherit }
+.voice-controls input[type="range"] { width:6rem; accent-color:#7adbe4 }
+.voice-controls input[type="checkbox"] { accent-color:#7adbe4 }
 .voice-controls [aria-pressed="true"] { border-color:#ff7b78; color:#ffc0b5; background:#321b1d }
-.voice-controls label, #voice-status { color:#aec1cb; font-size:.8rem }
+.voice-controls label, #voice-status, #speech-status { color:#aec1cb; font-size:.8rem }
 #voice-status { flex-basis:100% }
 :where(.chat-layout, #settings) :focus-visible { outline: 2px solid #7adbe4; outline-offset: 2px }
 :where(.voice-controls) :focus-visible { outline:2px solid #7adbe4; outline-offset:2px }

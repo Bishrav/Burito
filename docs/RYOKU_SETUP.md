@@ -9,17 +9,17 @@ The host is Ryoku CachyOS/Arch with Hyprland, i9-14900K, RTX 5070 (12 GB),
 620.70.06 and CUDA UMD 13.5. From the owner session, a short local Ollama
 request to `burito-local:latest` succeeded. During `ollama ps`, Qwen3 8B used
 the `llamacpp` runner, 100% GPU, 8,192 context, and 6.3 GB of model memory.
-Ollama 0.40.18 is installed at
-`/home/burito/Burito/.tools/ollama-0.40.18/bin/ollama`; no driver, server or
+Ollama 0.40.18 is installed in a local tool directory; no driver, server or
 model was installed or downloaded during this check. The restricted Codex
 namespace does not expose GPU device nodes or host loopback, so its failed
 `nvidia-smi`/API calls do not contradict this host test.
 
-The Transcend StoreJet enclosure contains WDC WD40NPJZ-00CCDT0, serial
-`WD-WX12D25FPSS5`, 4.00 TB nominal ext4 volume, UUID
-`9428a980-24a6-45b2-a0a6-5e057c819406`, mounted read/write at
-`/mnt/burito-brain`. The root is burito-owned mode 700, and `df` reports
-3.6 TiB free. `findmnt --verify --verbose` reports zero errors and warnings.
+The owner's Transcend StoreJet is a 4.00 TB nominal ext4 brain volume. Its
+serial number and filesystem UUID are intentionally omitted from this
+repository; verify them locally with `lsblk -f`, `blkid`, and `findmnt`. It is
+mounted read/write at the configured brain mount, whose root is owned by the
+service account with mode 700; `df` reported 3.6 TiB free.
+`findmnt --verify --verbose` reported zero errors and warnings.
 An authorized unique 163,840-byte scratch write/read/fsync/SHA-256 test passed
 and removed only its own file. The v1 manifest and empty v1 memory database
 were subsequently created and tested with synthetic data. The owner reports
@@ -113,7 +113,7 @@ Once the runtime is recovered, set `BURITO_LOCAL_MODEL=burito-local` and `BURITO
 | --- | --- |
 | Embeddings | Start with Ollama `/api/embed` and a dedicated embedding model when search needs it. Keep vectors and source IDs in SQLite initially. Record the model digest and vector dimension and reindex when either changes. |
 | Speech recognition | Evaluate whisper.cpp or faster-whisper using a short, consented audio fixture. Compile whisper.cpp only when needed, or pin faster-whisper in a separate uv environment with wheel support verified for its Python version and CTranslate2 backend. |
-| Speech synthesis | Evaluate Piper with a locally stored voice and its license. Verify real-time factor on CPU and play a synthetic fixture through the existing PipeWire stack. |
+| Speech synthesis | Optional Phase 4B Piper CPU engine and one verified English voice; install with `bash scripts/setup-local-tts.sh`, then run `python scripts/benchmark_local_tts.py`. Voice assets stay in ignored `.tools/local-tts`, outside Git and the read-only brain mount. |
 | Vision | Evaluate a small quantized multimodal Ollama model separately. Use user-authorized portal capture and keep model concurrency low to stay within the shared VRAM budget. |
 | Android | When a Flutter client exists, use the official Flutter SDK with its bundled Dart, the Android SDK and JDK required by that project's Gradle tooling. Check `flutter doctor -v` and `adb devices`. Host KVM is accessible for eventual emulator use. iOS building and signing belongs on the Apple Silicon MacBook with Xcode. [Flutter Android setup](https://docs.flutter.dev/platform-integration/android/setup) |
 | REST and WebSocket | The installed Node runtime and curl are enough for local REST and WebSocket development. Node has a WebSocket client. Review the recovered runtime before selecting a server dependency. |
@@ -128,7 +128,7 @@ UUID, ext4 filesystem and read/write mount before touching the model directory;
 it pins the source revision and verifies both published SHA-1 and recorded
 SHA-256 before accepting the model. Build tools live under ignored `.tools`,
 and the 142 MiB model is stored at
-`/mnt/burito-brain/models/audio/ggml-base.bin`. It does not modify system
+the verified brain mount. It does not modify system
 packages or GPU drivers. The tested CPU process used about 282 MiB peak RSS on
 one 11-second fixture; one exact transcription is a smoke check, not an accuracy
 claim. The benchmark harness accepts a local TSV of WAV paths, language codes
@@ -140,13 +140,44 @@ Record, caps capture at 15 seconds, offers cancellation, and presents an
 editable transcript; it does not submit automatically or retain raw audio.
 An earlier host snapshot found no physical source exposed by PipeWire. The owner
 verified live speech-to-text in Brave with AirPods using the
-`bluez_input.98:1C:A2:D6:65:85` PipeWire source and Brave's **System default**
+AirPods microphone PipeWire source and Brave's **System default**
 microphone selection. The owner also verified Cancel, the 15-second capture
 limit, a clear denied-permission message, and acceptable transcription of
 representative English recordings. Sample count, accent/noise conditions, and
 quantitative accuracy are unmeasured; multilingual accuracy remains open. Press
 Record and allow the browser's normal microphone prompt. Camera capture remains
 denied by the web policy.
+
+## Optional local speech synthesis (Phase 4B)
+
+The browser's **Speak responses** checkbox is unchecked by default and is
+enabled only when the local Piper engine and voice pass readiness checks. It
+speaks only the completed assistant reply; it does not read streamed tool or
+approval events. Stop speaking cancels playback and clears sentence requests.
+Volume and rate apply in the browser, and generated WAV buffers remain in
+memory. TTS failures do not disable text chat.
+
+Install the CPU runtime in ignored `.tools/local-tts` with
+`bash scripts/setup-local-tts.sh`. This pins `piper-tts` and its Python package
+versions in `requirements/local-tts.lock`, downloads only the 63.5 MB
+`en_US-ljspeech-medium` voice from the pinned Hugging Face v1.0.0 revision, and
+checks the model SHA-256, config digest and retained MODEL_CARD. The voice
+MODEL_CARD identifies public-domain LJSpeech recordings and training from
+scratch. Piper itself is GPL-3.0-or-later. The script makes no system package,
+GPU driver or BURITO_BRAIN changes. This setup was measured on Python 3.14.9;
+run it with the same Python minor version used to start Burito.
+
+From the repository root, start the integrated console with
+`bash scripts/open-ui.sh` (Ollama must already be running). It keeps the local
+web process alive and opens `http://127.0.0.1:8765/` in Brave. Enable **Speak
+responses** from a user gesture and send a short sentence. **Test speaker**
+plays a fixed local Piper phrase without invoking the language model. Its status
+reports generation, WAV receipt, decode, browser playback, cancellation, and
+errors; browser playback completion does not prove physical audibility. The
+owner physically confirmed automatic conversational replies on backend build
+`9da23435db810501` on 2026-11-30. That does not establish physical TUI playback
+or microphone-to-speaker acceptance. Reproduce local CPU measurements with
+the benchmark command; it reports timing/resource metadata, not input text.
 
 
 ## Phase 1 web console
