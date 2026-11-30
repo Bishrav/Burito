@@ -1,4 +1,5 @@
 import { copyButton, renderMarkdown } from './markdown.js';
+import { SpeechPlayer, loadSpeechPreference, queueCompletedResponse, saveSpeechPreference } from './speech.mjs';
 
 const byId = id => document.getElementById(id);
 const composer = byId('composer');
@@ -15,6 +16,8 @@ let current;
 let mediaRecorder;
 let ready = false;
 let voiceReady = false;
+let synthesisReady = false;
+let runtimeOutdated = false;
 let busy = false;
 let stopped = false;
 let activeRequest;
@@ -26,10 +29,46 @@ let voiceBusy = false;
 let voiceStarting = false;
 let cancelVoiceStart = false;
 let discardVoice = false;
+let pendingTranscriptId;
 let reconcileRequest;
 let historyOffset = 0;
 let historyVersion = 0;
 let unavailable = 'Checking local connection';
+const speechPlayer = new SpeechPlayer();
+let speechContext;
+byId('speak-response').checked = loadSpeechPreference();
+function speechDiagnostic(stage, requestId, details = {}) {
+  console.info('[Burito speech]', JSON.stringify({stage, requestId, at: new Date().toISOString(), ...details}));
+}
+speechDiagnostic('preference.loaded', undefined, {enabled: byId('speak-response').checked});
+speechPlayer.onDiagnostic = event => {
+  const {stage, requestId, at, ...details} = event;
+  speechDiagnostic(stage, requestId, {...details, at});
+};
+speechPlayer.onError = error => {
+  byId('speak-response').checked = false;
+  saveSpeechPreference(false);
+  speechContext?.close().catch(() => {});
+  speechContext = null;
+  byId('speech-status').textContent = `Speech unavailable: ${error.message}; text chat is unaffected.`;
+};
+speechPlayer.onState = (state, detail = '') => {
+  const messages = {
+    generating: 'Generating local speech…',
+    generated: 'Piper generated audio.',
+    received: 'WAV audio received by Brave.',
+    decoded: `Audio decoded${detail ? ` (${detail})` : ''}.`,
+    playing: 'Playing through browser audio; physical audibility is unconfirmed.',
+    muted: 'Speech volume is muted. Raise the volume slider to hear the test.',
+    completed: 'Browser playback completed; this does not confirm physical audibility.',
+    cancelled: 'Playback cancelled; queued speech cleared.',
+    failed: `Playback failed: ${detail || 'unknown audio error'}.`,
+  };
+  if (messages[state]) byId('speech-status').textContent = messages[state];
+};
+speechPlayer.onIdle = () => {
+  updateControls();
+};
 
 function report(message) {
   byId('connectionMessage').textContent = message;
@@ -57,6 +96,17 @@ function updateControls() {
   byId('send-message').disabled = input.disabled;
   byId('record-voice').disabled = !ready || !voiceReady || busy || voiceStarting || voiceBusy;
   byId('voice-language').disabled = voiceStarting || voiceBusy || Boolean(mediaRecorder);
+  byId('speak-response').disabled = !synthesisReady;
+  byId('test-speaker').disabled = !synthesisReady;
+  byId('speech-volume').disabled = !synthesisReady;
+  byId('speech-rate').disabled = !synthesisReady;
+  byId('stop-speech').disabled = !speechPlayer.active;
+  document.querySelectorAll('[data-speech-action="stop"]').forEach(control => {
+    control.disabled = !speechPlayer.active;
+  });
+  document.querySelectorAll('[data-speech-action="play"]').forEach(control => {
+    control.disabled = !synthesisReady;
+  });
   stop.disabled = stopped || (!running && !activeRequest);
   retry.disabled = !ready || busy || running || !(pending || ['failed', 'cancelled', 'interrupted'].includes(lastTurn()?.status));
   for (const id of ['new-chat', 'rename-chat', 'delete-chat', 'older-turns']) {
@@ -69,6 +119,10 @@ function button(label, handler) {
   control.textContent = label;
   control.addEventListener('click', handler);
   return control;
+}
+function stopSpeech() {
+  speechPlayer.stop();
+  updateControls();
 }
 
 async function api(path, method = 'GET', data) {
@@ -95,6 +149,18 @@ function appendMessage(role, text, live = false) {
     if (text) body.append(copyButton('Copy response', text));
   }
   row.append(label, body);
+  if (role === 'assistant' && !live && typeof text === 'string' && text.trim()) {
+    const controls = document.createElement('div');
+    controls.className = 'speech-message-controls';
+    const play = button('Play response', () => playResponse(text));
+    play.dataset.speechAction = 'play';
+    const stop = button('Stop response', stopSpeech);
+    stop.dataset.speechAction = 'stop';
+    const replay = button('Replay response', () => playResponse(text, true));
+    replay.dataset.speechAction = 'play';
+    controls.append(play, stop, replay);
+    row.append(controls);
+  }
   conversation.append(row);
   return body;
 }
@@ -146,6 +212,7 @@ async function refreshHistory(append = false) {
   byId('more-chats').hidden = !result.more;
 }
 async function selectChat(id) {
+  stopSpeech();
   selected = id;
   localSelection(id);
   pending = undefined;
@@ -178,27 +245,43 @@ async function newChat() {
   return chat.id;
 }
 async function healthCheck() {
+  let identityVerified = false;
+  let runtimeBuild = '';
   try {
     const response = await fetch('/api/status', {signal: AbortSignal.timeout(8000)});
     const health = await response.json();
     ready = response.ok && health.status === 'ready';
+    runtimeOutdated = !Object.prototype.hasOwnProperty.call(health, 'brainStatus')
+      || typeof health.runtimeVersion !== 'string' || typeof health.sourceBuildId !== 'string';
+    if (!runtimeOutdated) runtimeBuild = ` · Burito ${health.runtimeVersion} · build ${health.sourceBuildId} · storage ${health.storageMode || 'unknown'}`;
+    identityVerified = health.identityIntegrity?.ok === true;
     voiceReady = health.transcriptionAvailable === true;
+    synthesisReady = health.synthesisAvailable === true;
     byId('runtimeModel').textContent = health.model || 'Unknown';
-    unavailable = ready ? 'Local runtime ready'
+    unavailable = runtimeOutdated ? 'Backend is behind the current checkout; restart the Burito server'
+      : ready ? 'Local runtime ready'
       : !health.ollama ? 'Ollama is unavailable'
       : !health.modelInstalled ? 'The selected model is unavailable'
       : 'Eve or its bridge is unavailable';
   } catch {
     ready = false;
+    runtimeOutdated = false;
     byId('runtimeModel').textContent = 'Unknown';
     unavailable = 'Burito web server is unavailable';
   }
-  byId('runtimeSummary').textContent = unavailable;
+  byId('runtimeSummary').textContent = unavailable + runtimeBuild
+    + (ready && !identityVerified ? ' · Protected identity verification failed' : '');
   if (!voiceReady && !mediaRecorder && !voiceBusy) byId('voice-status').textContent = 'Local transcription is not configured';
+  if (!synthesisReady) byId('speech-status').textContent = 'Speech engine unavailable';
+  else if (byId('speech-status').textContent === 'Checking speech engine…') {
+    byId('speech-status').textContent = byId('speak-response').checked
+      ? 'Speech responses enabled · browser audio activates with your next Send'
+      : 'Ready · spoken responses are off';
+  }
   const pill = document.querySelector('.connection-card .pill');
-  pill.textContent = ready ? 'Local ready' : 'Unavailable';
-  pill.classList.toggle('neutral', ready);
-  pill.classList.toggle('amber', !ready);
+  pill.textContent = runtimeOutdated ? 'Restart needed' : ready ? identityVerified ? 'Local ready' : 'Identity warning' : 'Unavailable';
+  pill.classList.toggle('neutral', ready && identityVerified && !runtimeOutdated);
+  pill.classList.toggle('amber', !ready || !identityVerified || runtimeOutdated);
   if (!busy) {
     if (reconcileRequest || lastTurn()?.status === 'running') {
       try { await reloadChat(); } catch { /* Keep the last visible state while disconnected. */ }
@@ -229,17 +312,23 @@ async function readEvents(response, onEvent) {
   }
 }
 async function runTurn(payload) {
+  speechPlayer.stop();
   busy = true;
   stopped = false;
   activeRequest = undefined;
   updateControls();
   let complete = false;
   let accepted = false;
+  let speechQueued = false;
   let receivedReply = '';
+  let contextSummary = '';
+  let historySummary = '';
   if (payload.message) appendMessage('user', payload.message);
   const live = appendMessage('assistant', 'Thinking…', true);
   status.textContent = 'Thinking';
   report('');
+  speechDiagnostic('model.stream.started', payload.requestId, {hasMessage: Boolean(payload.message),
+    retry: Boolean(payload.retry)});
   try {
     const response = await fetch('/api/turns', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -247,27 +336,40 @@ async function runTurn(payload) {
     });
     if (!response.ok || !response.headers.get('content-type')?.includes('ndjson')) {
       const result = await response.json();
-      if (!result.duplicate && !result.restricted) throw Error(result.error || 'Could not start the reply.');
+      if (!result.duplicate && !result.restricted && !result.identityResponse) throw Error(result.error || 'Could not start the reply.');
       if (result.restricted) {
         live.textContent = result.reply;
         status.textContent = 'Desktop action unavailable';
+      } else if (result.identityResponse) {
+        live.textContent = result.reply;
+        status.textContent = 'Reply complete';
+        speechDiagnostic('completion.received', payload.requestId, {status: 'completed', source: 'identity',
+          replyCharacters: result.reply.length});
+        speechDiagnostic('reply.extracted', payload.requestId, {source: 'identity', characters: result.reply.length});
+        if (!speechQueued) speechQueued = queueAutomaticSpeech(
+          {type: 'done', status: 'completed', reply: result.reply}, payload.requestId);
       }
       accepted = true;
       complete = true;
     } else {
       await readEvents(response, event => {
         switch (event.type) {
+          case 'context':
+            contextSummary = `App context bytes · conversation ${event.breakdownBytes.conversationReference} · identity ${event.breakdownBytes.identity} · preferences ${event.breakdownBytes.communicationPreferences} · owner profile ${event.breakdownBytes.ownerProfile}; Eve instructions and tool schemas are not itemized`;
+            metrics.textContent = [contextSummary, historySummary].filter(Boolean).join(' · ');
+            break;
           case 'start':
             accepted = true;
             activeRequest = payload.requestId;
             updateControls();
             pending = undefined;
-            metrics.textContent = `History included ${event.contextBytes} / ${event.contextBudgetBytes} bytes`;
+            historySummary = `Conversation memory ${event.contextBytes} / ${event.contextBudgetBytes} bytes`;
+            metrics.textContent = [contextSummary, historySummary].filter(Boolean).join(' · ');
             break;
           case 'delta':
             receivedReply += event.text;
             live.textContent = receivedReply;
-            if (status.textContent !== 'Responding') status.textContent = 'Responding';
+            if (status.textContent !== 'Generating response') status.textContent = 'Generating response';
             conversation.scrollTop = conversation.scrollHeight;
             break;
           case 'tool':
@@ -279,13 +381,19 @@ async function runTurn(payload) {
             break;
           case 'done':
             complete = true;
-            live.textContent = event.reply || event.detail || '';
+            const finalReply = typeof event.reply === 'string' && event.reply.trim() ? event.reply : receivedReply;
+            const replySource = typeof event.reply === 'string' && event.reply.trim() ? 'completion' : 'stream';
+            speechDiagnostic('completion.received', payload.requestId, {status: event.status, replySource,
+              replyCharacters: finalReply.length, streamedCharacters: receivedReply.length});
+            speechDiagnostic('reply.extracted', payload.requestId, {source: replySource, characters: finalReply.length});
+            live.textContent = finalReply || event.detail || '';
             status.textContent = event.status === 'completed' ? 'Reply complete'
               : event.status === 'cancelled' ? 'Reply stopped' : 'Reply failed';
             if (event.detail) report(event.detail);
             else if (event.metrics?.finishReason === 'length') report('The model reached its response length limit.');
             if (event.notificationAccepted === false) report('The desktop notification could not be delivered.');
             displayMetrics(event.metrics);
+            if (!speechQueued) speechQueued = queueAutomaticSpeech(event, payload.requestId, finalReply);
             break;
         }
       });
@@ -322,6 +430,8 @@ function releaseMicrophone() {
 }
 
 async function transcribeRecording(blob) {
+  const transcriptionId = requestId();
+  speechDiagnostic('transcription.requested', transcriptionId, {bytes: blob.size, mediaType: blob.type || 'unknown'});
   voiceBusy = true;
   byId('voice-status').textContent = 'Transcribing locally…';
   updateControls();
@@ -337,6 +447,9 @@ async function transcribeRecording(blob) {
     if (!response.ok) throw Error(result.error || `Transcription failed (${response.status}).`);
     if (result.text) {
       input.value = input.value.trim() ? `${input.value.trim()} ${result.text}` : result.text;
+      pendingTranscriptId = transcriptionId;
+      speechDiagnostic('transcription.completed', transcriptionId, {status: response.status,
+        characters: result.text.length, language: result.language});
     }
     byId('voice-status').textContent = result.text
       ? 'Transcript ready to review and edit; it has not been sent.'
@@ -458,13 +571,25 @@ composer.addEventListener('submit', async event => {
   const text = input.value.trim();
   if (!text || busy || !ready) return;
   if (new TextEncoder().encode(text).length > 2400) return report('Use up to 2,400 UTF-8 bytes per message.');
+  const turnId = requestId();
+  const inputSource = pendingTranscriptId ? 'transcript' : 'typed';
+  speechDiagnostic('message.submitted', turnId, {source: inputSource, characters: text.length,
+    transcriptId: pendingTranscriptId});
+  pendingTranscriptId = undefined;
+  const speechEnabled = byId('speak-response').checked;
+  speechDiagnostic('preference.read', turnId, {enabled: speechEnabled, synthesisReady,
+    audioContextState: speechContext?.state ?? 'not-created'});
+  if (speechEnabled && synthesisReady) {
+    try { await activateSpeechOutput(turnId); }
+    catch (error) { byId('speech-status').textContent = `Audio activation failed: ${error.message}; text chat will continue.`; }
+  }
   // Disable the composer while the initial conversation is being created.
   busy = true;
   updateControls();
   try {
     const id = selected || await newChat();
     input.value = '';
-    await runTurn({conversation: id, requestId: requestId(), message: text});
+    await runTurn({conversation: id, requestId: turnId, message: text});
   } catch (error) {
     report(error.message);
   } finally {
@@ -473,6 +598,7 @@ composer.addEventListener('submit', async event => {
   }
 });
 stop.addEventListener('click', async () => {
+  stopSpeech();
   stopped = true;
   updateControls();
   try {
@@ -483,6 +609,88 @@ stop.addEventListener('click', async () => {
     updateControls();
     report(error.message);
   }
+});
+function queueAutomaticSpeech(event, responseId, streamedReply = '') {
+  const enabled = byId('speak-response').checked;
+  const hasReply = Boolean((typeof event?.reply === 'string' && event.reply.trim())
+    || (typeof streamedReply === 'string' && streamedReply.trim()));
+  const volume = Number(byId('speech-volume').value);
+  const eligible = event?.type === 'done' && event.status === 'completed' && enabled
+    && synthesisReady && hasReply && volume > 0;
+  speechDiagnostic('automatic_playback.evaluated', responseId, {completionStatus: event?.status,
+    enabled, synthesisReady, hasReply, volume, eligible});
+  const queued = queueCompletedResponse(speechPlayer, event, enabled,
+    volume, Number(byId('speech-rate').value), streamedReply, responseId);
+  if (queued) updateControls();
+  else if (event?.status === 'completed') {
+    byId('speech-status').textContent = !enabled ? 'Reply complete · spoken responses are off.'
+      : !synthesisReady ? 'Speech engine unavailable; text reply is ready.'
+        : volume <= 0 ? 'Speech volume is muted. Raise the volume to hear replies.'
+          : !hasReply ? 'Reply completed without playable text.' : 'Speech was not queued; check browser audio diagnostics.';
+  }
+  return queued;
+}
+async function activateSpeechOutput(responseId) {
+  if (!synthesisReady) throw Error('Local Piper speech synthesis is unavailable.');
+  speechDiagnostic('audio.activation.requested', responseId, {audioContextState: speechContext?.state ?? 'not-created'});
+  try {
+    if (!speechContext || speechContext.state === 'closed') speechContext = new AudioContext();
+    speechPlayer.start(speechContext);
+    if (speechContext.state !== 'running') await speechContext.resume();
+    if (speechContext.state !== 'running') throw Error(`Browser audio remains ${speechContext.state}. Click Test speaker from this page to unlock playback.`);
+    speechDiagnostic('audio.activation.ready', responseId, {audioContextState: speechContext.state});
+  } catch (error) {
+    speechDiagnostic('audio.activation.failed', responseId, {audioContextState: speechContext?.state ?? 'unavailable',
+      error: error.message});
+    throw error;
+  }
+}
+
+byId('speak-response').addEventListener('change', async event => {
+  saveSpeechPreference(event.currentTarget.checked);
+  if (!event.currentTarget.checked) {
+    stopSpeech();
+    speechContext?.close().catch(() => {});
+    speechContext = null;
+    byId('speech-status').textContent = 'Speech off';
+    return;
+  }
+  try {
+    await activateSpeechOutput(requestId());
+    byId('speech-status').textContent = 'Speech responses enabled · physical audibility not confirmed';
+  } catch (error) {
+    event.currentTarget.checked = false;
+    saveSpeechPreference(false);
+    speechContext?.close().catch(() => {});
+    speechContext = null;
+    byId('speech-status').textContent = `Audio output unavailable: ${error.message}; text chat is unaffected.`;
+  }
+});
+async function playResponse(text, restart = false) {
+  const responseId = requestId();
+  if (restart) speechPlayer.stop();
+  try {
+    await activateSpeechOutput(responseId);
+    speechPlayer.speak(text, Number(byId('speech-volume').value), Number(byId('speech-rate').value), responseId, 'manual');
+    updateControls();
+  } catch (error) {
+    byId('speech-status').textContent = `Could not play this response: ${error.message}`;
+  }
+}
+byId('test-speaker').addEventListener('click', async () => {
+  const testId = requestId();
+  speechPlayer.stop();
+  try {
+    await activateSpeechOutput(testId);
+    speechPlayer.speak('Hello. I am Burito, created by Bishrav Shiwakoti. Your speaker test has started.',
+      Number(byId('speech-volume').value), Number(byId('speech-rate').value), testId, 'speaker-test');
+    updateControls();
+  } catch (error) {
+    byId('speech-status').textContent = `Speaker test failed: ${error.message}`;
+  }
+});
+byId('stop-speech').addEventListener('click', () => {
+  stopSpeech();
 });
 retry.addEventListener('click', () => {
   if (busy || !ready) return;
@@ -550,6 +758,28 @@ async function settings() {
     try {
       await api('/api/personality', 'POST', Object.fromEntries(new FormData(form)));
       report('Personality saved for future replies.');
+    } catch (error) { report(error.message); }
+  });
+
+  const ownerForm = byId('owner-profile');
+  const ownerData = await api('/api/owner-profile');
+  for (const [key, value] of Object.entries(ownerData.profile)) {
+    if (key !== 'schema_version' && ownerForm.elements.namedItem(key)) {
+      ownerForm.elements.namedItem(key).value = value;
+    }
+  }
+  ownerForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      await api('/api/owner-profile', 'POST', Object.fromEntries(new FormData(ownerForm)));
+      report('Owner profile saved locally for future replies.');
+    } catch (error) { report(error.message); }
+  });
+  byId('clear-owner-profile').addEventListener('click', async () => {
+    try {
+      await api('/api/owner-profile', 'DELETE');
+      ownerForm.reset();
+      report('Saved owner profile cleared from this device.');
     } catch (error) { report(error.message); }
   });
 }
