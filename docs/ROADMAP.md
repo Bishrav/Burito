@@ -16,8 +16,20 @@ The sequence below supersedes the historical milestones retained in this file.
    correction, conflict review, retention, project continuity and evidence-based
    experience/skill proposals. Persist Academy progress and measure diverse
    retrieval before introducing embeddings or vector indexes.
-4. **Voice and vision**. Benchmark local components and verify opt-in capture and
-   visible controls before enabling hands-free or screen features.
+4. **Voice and vision**. Phase 4A push-to-talk ASR is owner-verified for English
+   with qualitative accuracy only. Phase 4B has CPU-first local Piper TTS and
+   automatic conversational playback; the owner physically confirmed audible
+   automatic web replies on backend build `9da23435db810501` (2026-11-30).
+   This confirms only the tested web conversational path. Human ASR accuracy
+   remains unquantified, and physical TUI voice remains unverified. Complete
+   release review and CI before considering the next sensory stage. Then
+   evaluate VAD and on-demand vision with explicit permissions and visible
+   controls.
+   A bounded Phase 4B refinement has now measured only Piper-synthesized
+   speech; real-microphone accuracy remains unquantified. Live Qwen trials still
+   show unsupported project-detail guesses and inconsistent casual style, so
+   this branch still has cognitive-quality limitations. Keep VAD and vision
+   unstarted until release review and later-stage authorization.
 5. **Companions**. Verify pairing, revocation, encrypted transport and locked-PC
    non-GUI tasks. Build Flutter companions and test the wake path separately.
 6. **Workflows**. Require durable status, evidence, cancellation, retry and recovery.
@@ -36,6 +48,53 @@ context handling and hardware-aware evaluation is in
 research and sequencing plan. Phase 4A has a pinned CPU-only Whisper CLI and
 one base model on BURITO_BRAIN; the owner verified live Brave speech-to-text
 using an AirPods microphone. Broader accuracy evaluation remains open.
+
+### Portable deployment (Stage 2, gated)
+
+After Phase 4B is accepted and merged, create a separate deployment branch.
+Default new installations to standalone, persistent internal storage using
+platform application-data paths; retain verified Portable Brain mode as an
+explicit choice, and make Temporary mode explicitly nonpersistent. A configured
+Portable Brain must fail closed when missing or invalid, never silently fall
+back. Keep the original creator identity code-owned and available in every
+mode. Stage 2 must test clean synthetic standalone setup, portable identity
+checks, temporary isolation, restart persistence, backup/restore, and missing,
+read-only, invalid, or low-space storage. Do not copy the owner's filesystem
+identity or private paths into public defaults. Stage 2 has not started.
+
+### Native terminal and model modernization
+
+The current branch adds an experimental Textual terminal adapter over the same
+loopback conversation API and Eve/Ollama runtime as the web console. It streams
+turns, resumes and searches conversations, uses protected identity returned by
+the runtime, and provides explicit PipeWire recording/playback adapters. TUI
+voice is off by default; recording is bounded to 15 seconds, transcripts remain
+editable until explicit submission, and temporary audio is removed. Textual is an
+optional pinned dependency in `requirements/tui.lock`, installed only in the
+managed Python environment. Headless tests cover resizing, commands and
+canonical creator-response rendering. Physical microphone and speaker operation
+through the TUI remain unverified. Web conversational speech is owner-confirmed
+as described above; this branch remains under release review.
+
+Current launch commands are `./scripts/burito` and `./scripts/burito tui`. The
+launcher can be linked into a user-owned PATH for the short `burito` command.
+No system package or privileged install is required. Further session interface
+polish and cross-platform audio remain future work.
+
+The existing Qwen3 8B model and `burito-local:latest` remain the production
+baseline. Read-only catalog research lists Qwen3.5 4B at roughly 3.3–4.0 GB
+and Qwen3.5 9B at 6.6–7.6 GB, each with an advertised 256K context in the
+Ollama catalog; the upstream Hugging Face cards identify Apache-2.0 licensing.
+This is catalog metadata, not a local compatibility or performance result.
+After explicit model-download approval, evaluate 4B first against the current
+model at populated 8K/16K/32K/64K contexts, measuring quality, grounding,
+latency and actual VRAM/RAM. Advertised context is not evidence that a given
+context fits or performs acceptably on this 12 GB GPU. Preserve the existing
+alias, model files and rollback path until a measured comparison is reviewed.
+References: [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B),
+[Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B),
+[Ollama Qwen3.5 catalog](https://ollama.com/library/qwen3.5), and
+[Textual getting started](https://textual.textualize.io/getting_started/).
 
 ### Phase 1 verification
 
@@ -129,11 +188,11 @@ milestone 2. See `docs/ONLINE_RESEARCH.md`.
 
 ## 3 — Voice and desktop presence (Phase 4)
 
-Continue local speech recognition and add speech synthesis, push-to-talk first, then
-optional wake word. Provide listening/speaking indicators, interruption,
-mute, and text fallback. Add a desktop panel showing current task, memory,
-connection mode, and approvals. Measure accuracy with the owner's microphone
-and languages instead of assuming it.
+Continue the owner-verified push-to-talk ASR and local Piper speech synthesis.
+The synthesis feature is opt-in and off by default; first obtain owner listening
+feedback, then measure playback and CPU contention alongside chat. Evaluate VAD
+for turn taking before any separately authorized wake word. Keep interruption,
+mute and text fallback. Vision remains on-demand and permission-gated.
 
 Exit: voice task completed end to end; mute stops capture; restart recovers
 cleanly; no audio is retained by default.

@@ -14,6 +14,10 @@
 
 Burito is an independent AI engineering and research project exploring how a personal assistant can combine local language-model inference, persistent knowledge, natural conversation and explicitly authorized computer tools. The goal is a dependable digital companion that understands its owner's projects, learns from evidence, and earns greater autonomy through demonstrated reliability.
 
+Burito was originally created and founded by Bishrav Shiwakoti. This project
+attribution is distinct from the owner of any particular installation, its
+contributors, and the developers of the language model it runs.
+
 Burito is not a finished AGI system, a conscious digital human, or an unrestricted computer-control agent. It is an evolving, test-driven platform for investigating those functional capabilities that make personal computing assistance useful.
 
 ## Why Burito?
@@ -49,7 +53,8 @@ This table includes the Phase 3 feature branch, which is not yet released to
 | Beginner lesson catalog and owner feedback | Implemented; not neural model training |
 | Advanced cognitive memory and portable brain integration | Schema-v2 memory, project continuity, experience records, non-executable skill proposals and Academy progress; synthetic and isolated brain checks passed |
 | Mathematical and classical ML teaching code | Tested CPU implementations; isolated intent model did not beat the deterministic baseline and is not in production |
-| Voice, vision, paired mobile access and durable workflows | Planned |
+| Phase 4A/4B local voice | AirPods English transcription and automatic web conversational speech are owner-verified. Local Piper synthesis is implemented; physical TUI audio remains unverified. Human-microphone WER remains unmeasured. |
+| Vision, paired mobile access and durable workflows | Planned; not implemented in this branch |
 | Specialist agents and continual model improvement | Research roadmap |
 
 ## System architecture
@@ -75,6 +80,30 @@ flowchart TD
 **Solid edges** represent the foundation; **dashed edges** represent integration or research objectives requiring further verification.
 
 The architecture uses Python for local data, diagnostics and host integration; TypeScript and Eve for the agent runtime; SQLite/FTS5 for memory and text retrieval; and Ollama for local inference. The browser extension provides scoped Brave integration. Hyprland and KWin adapters isolate compositor-specific behavior.
+
+### Native terminal companion (feature branch)
+
+The current Phase 4B work adds an experimental Textual interface over the same
+loopback Eve/web runtime used by Brave; it does not run a second chatbot. Install
+the optional pinned UI dependencies inside the managed virtual environment, then
+launch `./scripts/burito` (or `./scripts/burito tui`). The interface resumes the
+shared conversation history, streams replies, supports searchable session listing,
+explicit PipeWire push-to-talk with an editable transcript, and local Piper
+playback. Voice replies default off. `/clear` clears only the display. These
+features are not part of main until the Phase 4B release gate is accepted.
+
+```bash
+.venv/bin/python -m pip install -r requirements/tui.lock
+./scripts/burito
+```
+
+To make `burito` available in the owner account's PATH, link the repository
+launcher into `~/.local/bin` (if that directory is already on `PATH`):
+
+```bash
+mkdir -p ~/.local/bin
+ln -s "$(realpath scripts/burito)" ~/.local/bin/burito
+```
 
 ### Cognitive operating cycle
 
@@ -130,6 +159,29 @@ private memories. No private memories have been migrated. Do not format an
 existing disk to follow this README.
 
 See [brain storage and recovery](docs/BRAIN_STORAGE.md). A snapshot on the same disk is not an independent backup.
+
+### Local speech and terminal client
+
+The Phase 4B feature branch adds optional local Whisper push-to-talk input and
+Piper speech output to the web console. Transcripts are editable and require an
+explicit Send. Spoken replies are opt-in and play automatically when enabled;
+the owner confirmed audible automatic web replies on backend build
+`9da23435db810501` (2026-11-30). The same branch includes a Textual terminal
+client that connects to the shared local Eve/runtime services; it remains
+experimental, and physical TUI audio has not been verified. The owner has not
+reported quantified human microphone accuracy. ASR synthetic benchmarks must
+not be read as human speech accuracy.
+
+The project also includes protected application-level attribution of Bishrav
+Shiwakoti as Burito's original creator, separate from an installation owner,
+contributors and model developers. This detects or rejects modification through
+supported application paths; it is not tamper-proof against control of the host
+or source code. Portable-brain configuration fails closed rather than silently
+redirecting persistent writes. Qwen3.5 benchmarks, dataset tooling and LoRA
+training code are research experiments; no candidate replaced Qwen3 8B, and no
+production fine-tuning has been completed. See the [Phase 4 status](docs/STATUS.md),
+[sensory plan](docs/PHASE_4_SENSORY_INTELLIGENCE.md), and
+[intelligence research](docs/INTELLIGENCE_ENGINEERING.md).
 
 ## Research evidence and reproducibility
 

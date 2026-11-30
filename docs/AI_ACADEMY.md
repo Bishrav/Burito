@@ -74,13 +74,15 @@ No frontier pretraining or continuous production self-training.
 The versioned curriculum registry also defines planned modules for digital
 audio sampling and spectral features, local speech recognition and evaluation,
 voice activity detection, and speech synthesis. Phase 4A implements a bounded
-CPU-only `whisper.cpp` transcription path and WER/CER evaluation helpers. It
+CPU-only `whisper.cpp` transcription path and WER/CER evaluation helpers. Phase
+4B adds CPU Piper synthesis with sentence-aware playback and cancellation. ASR
 has only been objectively measured against one upstream English fixture. The
 owner reports acceptable transcription on representative English microphone
 recordings, but sample count, recording conditions, and quantitative accuracy
 are not recorded; no representative multilingual evaluation set exists.
 Curriculum entries describe objectives and future completion evidence, not
-Academy mastery. VAD and TTS remain planned and are not installed or enabled.
+Academy mastery. VAD remains planned. TTS still needs an owner listening rating
+and concurrent-chat resource evaluation.
 
 Reusable skills require approval of their purpose, preconditions, tools, inputs,
 scope, execution, expected results, verification, known failures, recovery and

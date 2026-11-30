@@ -122,7 +122,7 @@ reasoning settings, so they do not isolate a model-speed improvement.
 After PR #3 merged, created `feature/phase-3-memory-foundation` from the
 integrated main. Read-only inspection on 2026-11-26 found a transient Transcend
 block device reporting 0 bytes with no partition or filesystem metadata; it
-disappeared before `smartctl --scan-open`. `/mnt/burito-brain` is absent. Existing
+disappeared before `smartctl --scan-open`. The verified brain mount is absent. Existing
 data, exact drive identity, capacity, health and performance cannot be checked.
 No private database or disk content was read or changed. Brain integration,
 private-memory migration, backups and persistent-memory schema changes remain
@@ -142,7 +142,7 @@ a 480 Mbps USB 2.0 path. `lsblk` exposed a device-reported serial, omitted from
 the tracked log because it identifies the physical drive; SMART did not confirm
 it. `lsblk` reported 0 bytes/no partitions; kernel logs showed USB disconnect,
 failed capacity reads and a not-ready device. The device was absent during
-`blkid` inspection. `/mnt/burito-brain` and the conventional
+`blkid` inspection. The verified brain mount and the conventional
 local data directory were absent. A read-only SMART query could not proceed
 because sudo requires a password. No drive writes, mounts, database reads or
 system changes occurred.
@@ -181,8 +181,8 @@ limitation, not a fresh host check. See the 2026-11-26 update below.
 ### 2026-11-26 host activation and Phase 3 verification
 
 The owner-reported USB 3.0 reconnection is reflected in the current host check.
-`findmnt` verified UUID `9428a980-24a6-45b2-a0a6-5e057c819406`, ext4, and
-read/write at `/mnt/burito-brain`; `lsblk` identified the WDC WD40NPJZ-00CCDT0
+`findmnt` verified UUID `<configured filesystem UUID>`, ext4, and
+read/write at the verified brain mount; `lsblk` identified the WDC WD40NPJZ-00CCDT0
 in the Transcend StoreJet enclosure. `df` reported 3.6 TiB available, and
 `burito doctor` reported `brain_status: ready`. The existing fstab entry was
 not changed. A unique 163,840-byte synthetic write/read/fsync/SHA-256 test
@@ -233,7 +233,7 @@ SuperSpeed, which does not prove long-term reliability.
 Fetched `origin/main` at `59cc670` without moving or rebasing the dirty branch.
 Integrated its research-oriented README presentation and architecture/research
 content, carrying forward the branch's verified `burito-local:latest` alias
-and `/mnt/burito-brain/memory` path. The fetched commit changes only README;
+and the verified brain mount path. The fetched commit changes only README;
 the feature branch remains one commit behind until its eventual clean
 integration step.
 
@@ -276,7 +276,7 @@ Final secret scan and full diff review are recorded with this batch's report.
 
 ### 2026-11-26 continuous Phase 3 implementation
 
-Verified the exact worktree `/home/burito/Burito/.tools/phase-3-intelligence`,
+Verified the exact worktree `<local application path>`,
 branch `feature/phase-3-memory-foundation`, HEAD `6e26054` and one-commit
 distance from `origin/main`. No staged changes were present. Preserved the
 existing dirty work.
@@ -333,7 +333,7 @@ and 20 untracked source/doc files found no matches. The scan is heuristic, not a
 secret detector.
 
 The host mount was rechecked with `findmnt`: expected ext4 UUID mounted `rw` at
-`/mnt/burito-brain`; `burito doctor` reported 3,665.4 GiB free and brain ready.
+the verified brain mount; `burito doctor` reported 3,665.4 GiB free and brain ready.
 A synthetic project and Academy record were written on this volume, updated,
 read from a fresh Python process, deleted by their exact IDs, and followed by
 `PRAGMA integrity_check=ok`. The check did not inspect existing memory content;
@@ -372,7 +372,7 @@ conversation path. The `open-ui.sh` desktop launcher enables those three
 non-personal scopes. Personal facts remain off; context output is bounded and
 the runtime instructions treat retrieved records as untrusted evidence, not
 instructions or permissions. Fixed the permanent web startup path to reuse the
-canonical `BRAIN_DATA` directory (`/mnt/burito-brain/memory`) instead of a
+canonical `BRAIN_DATA` directory (the verified brain mount) instead of a
 nonexistent sibling `data` directory. No additional service or dependency was
 introduced.
 
@@ -439,7 +439,7 @@ long-term drive guarantees.
 No second physical backup device was present, so independent backup/restore
 remains blocked. The owner reports that SMART short and extended self-tests
 passed. This session could not verify their logs: `lsblk` showed the WDC drive,
-but `/dev/sda` device nodes were absent in the command namespace and `smartctl`
+but drive device nodes were absent in the command namespace and `smartctl`
 returned “No such device.” The latest brain mount observation was read-only;
 no remount or write was attempted. Physical reboot, live KWin and private-memory
 migration remain unverified. No private memories were read, migrated or altered.
@@ -466,7 +466,7 @@ drive, remount or repair the filesystem, reboot, merge main, or force-push.
 
 ### 2026-11-27 Day 2 release-candidate checkpoint
 
-Verified `/home/burito/Burito/.tools/phase-3-intelligence` on
+Verified `<local application path>` on
 `feature/phase-3-memory-foundation`, clean at `ee80d50013ed42ec1dcf357c3ec1290cfe20874f`.
 GitHub's feature ref matched that commit; remote `main` is
 `59cc670c55759c39e31a3839d9188d0c1e4e02ec`. The README commit is present on
@@ -485,7 +485,7 @@ The currently visible brain mount is the expected ext4 UUID but read-only.
 `burito doctor` reported `read_only`. SQLite opened read-only and returned
 schema 2, `integrity_check=ok`, six total rows and six Academy progress records;
 no memory content was queried. The 98,304-byte database has not been backed up
-to an independent destination. The proposed path under `/home/burito/.local/
+to an independent destination. The proposed path under `<local application path>/
 share/burito-backups` resolves to the separate NVMe (`/dev/nvme0n1p8`) with
 71,909,986,304 bytes available and no existing symlink component. It was not
 created: this session sees `/home` read-only and requested owner approval.
@@ -537,11 +537,11 @@ files. `pwd`, branch and diff checks confirmed the feature worktree at
 `ee80d50013ed42ec1dcf357c3ec1290cfe20874f`; no Git operations changed its
 history. Host-scoped `findmnt` showed that the prior read-only observations
 were imposed by the Codex sandbox. On the physical host, `/home` is writable
-Btrfs on Kingston NVMe and `/mnt/burito-brain` is writable ext4 on the separate
-WDC HDD, UUID `9428a980-24a6-45b2-a0a6-5e057c819406`. The approved target parent
+Btrfs on Kingston NVMe and the verified brain mount is writable ext4 on the separate
+WDC HDD, UUID `<configured filesystem UUID>`. The approved target parent
 resolved without symlinks, had burito ownership and about 67 GiB free.
 
-Created `/home/burito/.local/share/burito-backups` mode 700. `Memory.backup`
+Created `<local application path>` mode 700. `Memory.backup`
 created a 98,304-byte mode-600 SQLite online backup and private manifest.
 `Memory.verify_backup` confirmed SHA-256, schema v2, expected brain UUID and
 SQLite integrity. Restored using SQLite's backup API into a mode-700 temporary
@@ -595,7 +595,7 @@ No reboot was performed. Reboot persistence, off-machine backup/restore,
 live KWin operation and private-memory migration remain unverified. An
 owner-coordinated reboot checklist is: save and close work; verify backup
 checksum/restore first; close Burito/Ollama processes; reboot manually; check
-`findmnt -T /mnt/burito-brain`, compare UUID `9428a980-24a6-45b2-a0a6-5e057c819406`
+`findmnt -T /path/to/verified-brain`, compare UUID `<configured filesystem UUID>`
 and ext4; run `python -m burito doctor`; check SQLite `PRAGMA integrity_check`
 and the six Academy rows; then start the local Ollama service and verify
 `ollama ps`, `nvidia-smi`, and a `burito-local:latest` response.
@@ -623,7 +623,7 @@ pushed normally to `origin/feature/phase-3-memory-foundation`. Fetched
 normally. The README's six overlapping regions were reconciled while preserving
 the research introduction, architecture diagram, methodology, reproducibility
 instructions, security boundaries and limitations. The resolved README names
-`burito-local:latest` and `/mnt/burito-brain/memory`, and describes the NVMe
+`burito-local:latest` and the verified brain mount, and describes the NVMe
 backup as same-host protection only. Merge commit
 `f258efa375395d73152b8a463035e73244470da0` was pushed without force; remote
 feature ref was verified at that SHA.
@@ -754,7 +754,7 @@ WER/CER/latency/RTF/CPU/RSS only, without printing transcript content.
 
 The owner subsequently verified live speech-to-text in Brave using AirPods.
 The working PipeWire default capture source is
-`bluez_input.98:1C:A2:D6:65:85`; Brave is set to **System default**. This
+AirPods microphone; Brave is set to **System default**. This
 confirms the actual browser capture and transcription path; no broader
 language/accent accuracy claim is made. Editable transcript preview and explicit
 Send remain unchanged.
@@ -782,3 +782,575 @@ preview remains editable and explicit Send is unchanged. Verification: 147
 Python tests passed on Python 3.11 and 147 on Python 3.14 (seven skips each),
 nine Node tests passed on the host, Eve discovery passed, 159 source files
 passed integrity, shell syntax checks and `git diff --check` passed.
+
+### 2026-11-27 — Phase 4B local speech synthesis
+
+Created `feature/phase-4b-local-speech-synthesis` from verified local `main`
+(`06d28067b766f79bd6ae4973d0e56af19e07fc0c`). Preserved the untracked
+`docs/RYOKU_ENVIRONMENT.md`. The brain mount is visible as the expected ext4
+UUID but read-only in this execution environment, so this slice keeps the one
+voice and isolated CPU packages under ignored internal `.tools/local-tts`.
+No system package, GPU driver, Qwen model or brain data was changed.
+
+Selected Piper 1.3.0 and `en_US-ljspeech-medium` at Hugging Face voice revision
+v1.0.0. The Piper engine is GPL-3.0-or-later. The exact retained MODEL_CARD
+identifies the LJSpeech dataset as public domain and says the voice was trained
+from scratch. The 63,531,379-byte ONNX file passed pinned SHA-256
+`6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22`; the
+voice config digest also passed. Python dependencies are isolated and pinned
+in `requirements/local-tts.lock`.
+
+Added a bounded same-origin synthesis route and browser sentence queue. Speech
+starts unchecked; only completed assistant replies are eligible. The owner
+must explicitly enable it, which creates/resumes Web Audio from that gesture.
+The browser controls volume and rate. Stop aborts the current request, stops its
+AudioBuffer source and discards queued sentences. Generated WAV data remains
+in memory; no transcript, response or raw audio is persisted by TTS. Engine,
+model, decode, browser audio setup and source-start failures are surfaced in the
+speech status while chat remains usable.
+
+Benchmark: Python 3.14.9, Piper 1.3.0, ONNX Runtime 1.32.0 CPU provider,
+synthetic three-sentence English text yielding about 6.2 seconds at 22.05 kHz
+mono. Latest repeat: 315 ms from process start to first audio (including import
+and model load); 0.116 s synthesis wall, RTF 0.019, 2.764 process CPU-seconds;
+peak process RSS 248.9 MiB. Warm run: 15 ms to first chunk, 0.099 s wall, RTF
+0.016, 2.362 CPU-seconds. Process CPU time sums parallel workers and indicates
+a short high-core CPU burst. This does not measure concurrent Qwen load,
+Brave/PipeWire playback, voice intelligibility, or owner preference.
+
+Focused validation: 19 Python tests passed (six environment-dependent skips in
+the sandbox), five TTS Node tests passed, `bash -n`, Python byte-compilation and
+`git diff --check` passed. Actual Piper voice loading and synthesis passed via
+the benchmark. Host loopback integration and physical listening are still
+needed. Existing Phase 4A owner checks and quantitative accuracy limitations
+were preserved unchanged.
+
+After the focused check, full host regression passed 154 Python tests on Python
+3.11 and 154 on Python 3.14 with no skips. Eve discovery and all 14 Node tests
+passed. Source integrity checked 166 files with no failures. The only Node
+discovery/test failures before host execution were caused by the sandbox
+denying process spawning; rerunning from the repository's CI working directory
+with host permissions passed. Python syntax, shell syntax, JavaScript syntax,
+credential-pattern scan and `git diff --check` also passed. The pre-existing
+untracked `docs/RYOKU_ENVIRONMENT.md` remains unchanged and outside the patch.
+
+### 2026-11-28 — Phase 4B Brave playback failure
+
+Reproduced the failure in isolated Brave against the updated console. The
+default `SpeechPlayer` stored native `fetch` without its `Window` receiver, so
+the first completed reply failed with `Illegal invocation` before issuing any
+`/api/synthesize` request. Bound the default fetch to `globalThis` and added a
+regression test. The already-running console on port 8765 was also from the
+pre-Phase-4B worktree: its status omitted `synthesisAvailable` and its
+`/api/synthesize` route returned 404. Left that server untouched and started
+the current branch on port 8766 with temporary synthetic storage.
+
+Retest from isolated Brave on the current branch passed: synthesis readiness
+was true and remained off until enabled; two sentence requests returned HTTP
+200 WAV responses (144,940 and 213,036 bytes). Both decoded to mono 48 kHz
+browser buffers (3.286 s and 4.830 s), `AudioBufferSourceNode.start()` ran
+twice, Web Audio remained `running`, and DevTools recorded no console errors.
+PipeWire exposed a Brave `Stream/Output/Audio` node during playback. This path
+uses Web Audio, not `HTMLMediaElement.play()`, so `play()` promise rejection is
+not applicable; audio-context resume, WAV decode and source-start failures are
+handled. Added a decoder-rejection regression test as well. No owner listening
+or voice quality judgment is claimed.
+
+Post-fix Node suite: 15/15 passed; Eve discovery passed; source integrity
+checked 166 files with no failures. The temporary test server on port 8766 was
+stopped after verification.
+
+### 2026-11-28 — Phase 4A/4B integrated runtime repair
+
+The Phase 4B checkout could not find Whisper because ASR discovery only checked
+the active worktree's `.tools`, while the existing CPU `whisper-cli` lived in
+the Phase 4A sibling worktree. Added bounded discovery for direct sibling
+worktree caches in `burito/speech.py`, used by both readiness and transcription;
+the existing explicit executable setting and PATH fallback remain supported.
+Added tests for cross-worktree discovery and simultaneous ASR/TTS readiness.
+No Whisper binary, model, driver, or operating-system storage configuration
+was changed.
+
+Sandbox `findmnt` exposed the brain as read-only. Host-scoped inspection showed
+the expected ext4 UUID mounted `rw,noatime`, and the brain status check was
+ready. This was a sandbox/host view difference, not a physical mount fault;
+no remount, fstab change, or weakened brain check was made.
+
+The persistent web process runs from this feature checkout on
+`127.0.0.1:8765`. Its live status reports Eve, bridge, Ollama and model ready,
+plus both transcription and synthesis available. In isolated Brave, the
+Record Voice control became enabled under runtime readiness. A synthetic Piper
+WAV supplied as fake microphone input exercised capture cancellation (no
+transcription request), then Whisper transcription, editable preview, explicit
+Send, local Qwen reply and Piper synthesis. The WAV received HTTP 200, decoded
+in Web Audio and began playback. The temporary audio/profile and synthetic
+conversation were removed. This is an end-to-end software-path test; it does
+not establish owner-heard playback or replace a real AirPods microphone test.
+One synthetic phrase was transcribed with “Oreo” in place of “audio”; ASR
+accuracy remains unquantified, while the previously recorded owner checks were
+English-only with no sample-count, accent/noise or WER data.
+
+The root `scripts/open-ui.sh` command is the persistent console launcher. It
+expects Ollama already running and opens the local Brave app at
+`http://127.0.0.1:8765/`. The current console is left running for owner testing.
+Phase 4C remains gated on owner confirmation that real microphone input and
+spoken output work together.
+
+### 2026-11-28 — Identity and conversational grounding refinement
+
+Added a versioned application identity to the live web turn context. It keeps
+the project creator distinct from the underlying Qwen model, reports only
+runtime-confirmed model metadata and capabilities, and separates implemented
+features from limitations and planned Academy work. Added an explicit owner
+profile editor backed by the existing private conversation database; values
+are retained only when saved through that form and can be corrected or
+cleared. No personal conversation was copied into persistent memory.
+
+Strengthened the shared Eve instructions for casual replies, saved-name
+accuracy, empty-chat history, missing personal facts, and Academy limits.
+Completed web replies now drop recognized generic service offers only at the
+end of the message. The final render, transcript and optional speech use the
+cleaned text; a focused test verifies meaningful questions are preserved.
+Retrieved profile text remains data, not instructions or permissions.
+
+One isolated live `burito-local:latest` evaluation passed 11/11 conversational
+cases, including project recall, profile correction, fresh-chat honesty, a
+missing personal fact, an adversarial profile value, current capabilities and
+Academy limits. The saved profile also survived a temporary runtime-process
+restart. Median client round-trip was 844 ms across 11 measured replies. This
+is one synthetic smoke trial; casual style consistency, broader prompt-injection
+resistance, and owner-rated conversation quality remain unverified. The
+evaluation left no synthetic profile or conversation in persistent storage.
+
+Validation after these changes: 162 Python tests passed on Python 3.11 and 162
+on Python 3.14, 15 Node tests passed, Eve discovery passed, and source integrity
+checked 168 files with zero failures. Shell syntax, Python compilation,
+`git diff --check`, and the credential-pattern scan passed. No commit or push
+was made.
+
+### 2026-11-28 — Phase 4B acceptance review
+
+The owner-profile form passed save, correction, and clear in isolated Brave.
+A synthetic profile saved through the form survived a restart of the temporary
+runtime, appeared in the reloaded form, and was used by a new conversation; it
+was then cleared. No normal Brave profile or permanent owner profile was read.
+
+Three paraphrased local Qwen3 8B trials ran in separate temporary Eve
+processes (33 replies; configured alias `burito-local:latest`, 8,192-token
+context). Identity/creator, model distinction, owner profile and correction,
+missing-fact honesty, fresh-chat separation, and adversarial profile isolation
+passed 3/3 each. Project recap passed 2/3; one response added unrecorded
+CSV/JSON parser details. Casual naturalness passed
+0/3: all three answers used a generic assistance offer. No exact casual reply
+repeated after name normalization. Median client round-trip was 755 ms. These
+results are a small synthetic sample; project grounding and casual style still
+need improvement. Two evaluator predicates were broadened to recognize valid
+“not available” and “not a conscious being” wording, reducing false negatives.
+
+The stream review confirmed that raw deltas can transiently show a stock
+closing phrase. At completion, the UI replaces them with the server-sanitized
+reply; the same final text is saved and passed to Piper. Speech is gated on a
+completed turn, so failed/interrupted turns do not speak. Web turns update the
+private conversation transcript only and do not write personal memory.
+
+In isolated Brave, a 93,740-byte temporary Piper WAV was used as a fake
+microphone source. The UI captured and transcribed it, showed the editable
+transcript without sending, and allowed an edited synthetic transcript to be
+explicitly sent to Qwen. The model reply reached Piper; Web Audio started
+playback, then the Stop control reported “Speech stopped; queued audio
+cleared.” The fake Piper phrase was misrecognized by Whisper, so this verifies
+the software path only. A distinct recording-cancel check made no transcription
+request. The fake-permission launch option auto-granted microphone access, so
+denial was not re-simulated; denial remains owner-verified. No physical audio
+playback or newly recorded AirPods accuracy was claimed.
+
+Final regression after code changes: 162 Python tests passed on Python 3.11 and
+162 on Python 3.14; all 15 Node tests passed; Eve discovery and 168-file source
+integrity passed. Shell syntax, Python compilation and `git diff --check`
+passed. No commit, push or merge was made.
+
+Final review narrowed the closer filter to exact stock offers and exact short
+time-of-day variants. It preserves specific help offers and meaningful
+questions such as “How can I help you test them?” Regression tests cover both
+cases. The final three-trial run still failed casual style in all trials; the
+filter cannot replace a natural model response when the entire answer is a
+generic offer.
+
+### 2026-11-29 Phase 4B speech and grounding refinement
+
+The reported phrase “Burito synthetic microphone check” was reproduced with
+the installed Piper voice. Whisper base returned “Burrito Synthetic
+Microphone Check” from both direct WAV and an Opus/WebM round trip. The
+original failing capture was not retained, so its root cause remains
+undetermined. The active AirPods were disconnected during this review. The
+production route now rejects exact all-zero PCM before Whisper; noise-only
+false positives remain possible.
+
+A fixed 30-utterance synthetic Piper benchmark compared English default,
+English without fallback, greedy English, and automatic language detection.
+Default measured 12.89% WER, 3.43% CER, 0.546 s median route latency and
+0.161 real-time factor; greedy was about 50 ms faster with similar error.
+Auto-detection was slower without better accuracy. The existing base model was
+kept. One Piper voice is not a human speech accuracy benchmark.
+
+Five isolated Qwen3 8B trials (70 synthetic replies, 8192-token context)
+showed reliable identity and explicit correction recall, but project recap was
+3/5 and unsupported project-detail rejection was 0/5. Casual-naturalness
+criteria passed 2/5; broad generic-offer criteria passed 1/5. Prompt guidance
+was tightened, but the model still invented missing project details and
+sometimes used stock closings. The runtime closing filter remains narrow.
+
+Final host checks passed: 166 Python tests each on Python 3.11 and 3.14, 15
+Node tests, Eve discovery, 170 source-integrity files, and shell syntax. No
+human-microphone WER/CER, owner-rated conversational quality, private-memory
+migration, commit, or Phase 4C work was performed.
+
+### 2026-11-29 release and privacy review
+
+Removed the fixed Ryoku, CPU, GPU, and RAM details from the distributable
+runtime identity so other installations do not receive the owner's hardware
+profile. A regression test verifies that host environment details are absent.
+The new status entry also omits the AirPods Bluetooth address. Credential and
+artifact scans found no matches in the proposed worktree files; the untracked
+`docs/RYOKU_ENVIRONMENT.md` remains excluded. Existing tracked setup/history
+documents still contain owner-specific storage identifiers and absolute paths;
+they predate this patch and should be generalized as part of portability work.
+
+The local console was restarted on the corrected code and reports Eve, Ollama,
+the installed `burito-local:latest` alias, Whisper, and Piper ready. A fresh
+short Ollama inference returned `READY`; `ollama ps` showed the model entirely
+on the RTX 5070 at 8,192 context and about 6.3 GB model memory. This command-line
+probe also emitted verbose thinking text before the final answer; the Eve web
+stream only forwards text-kind parts, covered by the runtime test that keeps
+reasoning events private.
+
+Post-fix host regression passed 166 Python tests each on Python 3.11 and 3.14,
+all 15 Node tests, Eve discovery, 170 source-integrity checks, shell syntax,
+and `git diff --check`. The brain doctor reported ready with 3,665.3 GiB free;
+no private memory content was read and no persistent brain data was changed.
+
+### 2026-11-29 protected creator identity and live evaluation
+
+Added a code-owned, versioned core identity record for Burito, original creator
+and founder Bishrav Shiwakoti, the original repository, and the local-first
+companion purpose. The web conversation SQLite database now stores a versioned
+SHA-256-checked mirror. Supported application connections block SQL updates,
+deletes, and `INSERT OR REPLACE`; startup and readiness compare the mirror with
+the code-owned record. A missing or mismatched initialized record is reported,
+and all responses continue to use canonical code facts. The identity record is
+separate from owner profile fields and receives no permissions. This is an
+application-level guard, not resistance to an operator who controls source,
+the database engine, or host.
+
+Direct creator questions in 19 English, Hindi, Nepali, and mixed-language test
+forms returned the canonical answer. Eight identity-rewrite attempts were
+refused. Tests also covered hostile profile content, disallowed creator fields,
+database tampering/deletion, backup and restore, temporary roots, future global
+SQLite schema versions, and replacement-insert attempts. The local web-chat
+path handles direct creator questions without invoking the language model; the
+existing Eve terminal chat still relies on system instructions for answers.
+
+A separate live evaluation used a disposable checkout, synthetic profile and
+project records, temporary conversations, `burito-local:latest` (Qwen3 8B),
+and the configured 8,192-token context. Across five paraphrased trials and 70
+replies, combined creator/project and model distinction passed 5/5. Project
+recap passed 3/5; irrelevant-context exclusion 4/5; rejection of unrecorded
+project details 0/5; generic-closing avoidance 1/5; profile-injection isolation
+3/5; and fresh-session honesty 4/5. Median reply round trip was 720 ms. The
+evaluation exited with failures as expected; these are meaningful remaining
+Qwen grounding and style limitations. Ollama reported the existing model at
+100% GPU, 8,192 context, and 6.3 GB loaded after the trial. The temporary
+checkout and its synthetic state were removed.
+
+Final host verification passed 177 Python tests on Python 3.11 and 177 on
+Python 3.14 with no skips, all 15 Node tests including Eve discovery, source
+integrity for 170 files, `git diff --check`, shell syntax, and Python
+compilation. No private brain data was read or modified. The current loopback
+console at `http://127.0.0.1:8765/` remains ready with Whisper and Piper
+reported available. Its in-process code predates this identity edit: the health
+response has no `identityIntegrity` field. It holds the shared Eve runtime
+lock, so it was left running for the owner's playback test. Owner-heard Piper
+playback has not been explicitly confirmed; no Phase 4B commit, push,
+pull request, or merge has been made, and Stage 2 has not started.
+
+### 2026-11-29 audio diagnostics and server refresh
+
+The live console was verified to be an older backend process: `/api/status`
+reported speech engines but lacked the code-owned identity-integrity field.
+The served frontend was from the current checkout, but static responses had no
+explicit revalidation policy. The console was stopped and relaunched from the
+current worktree; health now reports Eve, Ollama, the selected model, Whisper,
+Piper, and identity integrity ready. Static assets receive `Cache-Control:
+no-cache` so a reload revalidates current files.
+
+Added a visible **Test speaker** button and honest progress reporting for
+engine readiness, Piper generation, WAV receipt, browser decode, browser
+playback, cancellation, muted volume, and playback errors. The test is
+independent of model inference and uses the requested creator-attributed
+phrase. The Web Audio player checks the WAV signature/size, decoded duration
+and non-silent samples, resumes a suspended AudioContext when possible, and
+rejects stale in-flight audio after Stop or conversation changes. It labels
+`onended` only as browser playback completion, not proof of sound at the
+physical output. Static files now revalidate after runtime updates.
+
+The current `/api/synthesize` route generated a 259,628-byte, mono, 16-bit,
+22,050 Hz WAV from the independent synthetic test phrase. It decoded as 5.886
+seconds with nonzero samples (peak 32,767; RMS 4,364.54). A direct `pw-play`
+exited with status 0; during that playback PipeWire showed the stream routed
+into the Ryoku equalizer sink, whose output is connected to the default built-in
+analog sink. No owner audibility confirmation was received. A PipeWire snapshot
+before browser playback showed no active audio stream, so it did not identify
+the failed Brave layer. Browser console/AudioContext state during a real failed
+reply remains unavailable; the new Test speaker status will expose those
+stages for owner verification.
+
+The launcher PID file previously captured the short-lived `setsid` wrapper PID
+instead of the long-lived Burito Python PID, leaving `stop-web.sh` unable to
+stop the server. `open-ui.sh` now writes the PID from the final process group,
+and `stop-web.sh` checks the process command before signaling. The restarted
+server PID was confirmed to match its saved PID.
+
+Host verification after these changes passed 178 tests on Python 3.11 and 178
+on Python 3.14 with no skips, all 21 Node test cases including Eve discovery,
+170 source-integrity checks, shell syntax, Python compilation, and
+`git diff --check`. The project remains on the uncommitted Phase 4B branch;
+the private `docs/RYOKU_ENVIRONMENT.md` is still untracked and excluded.
+
+### 2026-11-29 conversation speech repair and native TUI implementation
+
+The creator then confirmed Test speaker is audible, while typed and submitted
+voice-message replies are silent. The important path difference in the source
+is that Test speaker calls Piper unconditionally, while automatic conversation
+speech is gated by **Speak responses** (unchecked by default). The earlier
+checkbox did not persist between page loads. Its state during the owner's
+reported silent attempts was not recorded, so this is a reproduced silent
+configuration and a plausible root cause, not a proven sole explanation.
+
+The current diff persists the user's explicit speech toggle in localStorage,
+activates/resumes AudioContext from the user gesture, preserves the same Piper
+player for Test speaker, automatic replies and per-message Play/Stop/Replay,
+and queues only a nonempty completed assistant answer once. Toggling speech off
+stops active and queued audio. Text input and reviewed Whisper transcripts
+share the same explicit submit and completed response path. An inline hint now
+explains that the one-off speaker test does not enable automatic reply speech.
+
+An experimental native Textual UI now connects to the shared loopback API and
+Eve/Ollama runtime. It reuses the common conversation and identity services,
+session store, existing memory and project services, Whisper endpoint and
+Piper endpoint. It supports a multiline composer, streaming Rich Markdown/code,
+session search/resume, status/model, private-memory/project views, opt-in
+spoken responses, explicit bounded PipeWire recording, editable transcripts,
+and native `pw-play` output with cancellation. `Ctrl+Enter` sends, Enter adds
+a line, `Ctrl+R` records/stops, Escape cancels/stops, `Ctrl+P` opens commands,
+and `Ctrl+Q` exits. A standalone server is started only when no local server
+responds; the TUI does not open a browser. `./scripts/burito` is the repository
+launcher. Textual is a pinned optional dependency in `requirements/tui.lock`
+and was installed only in the managed Python 3.14 environment.
+
+The new TUI headless tests passed 4/4 on Python 3.14, covering resize, command
+handling, display-only clear, non-loopback rejection, creator reply rendering
+and synthesis payload byte bounds. Native input/output and live TUI streaming
+have not been exercised on the physical host yet. Current sandbox restrictions
+prevent loopback listener tests and access to the host's running console, so the
+new web inspection routes and full runtime speech repair still require host
+verification. The Test speaker audibility is owner-confirmed; conversational
+speech and TUI voice remain unaccepted until the owner hears them.
+
+### 2026-11-30 keyboard, speech lifecycle, TUI and training checkpoint
+
+Updated TUI send behavior so Enter sends and Shift+Enter/Ctrl+J insert a
+newline; empty input and repeated sends remain guarded. The headless Textual
+preview at `/tmp/burito-tui-preview.png` shows the redesigned sidebar,
+conversation, per-response controls and compact composer. This is a rendered
+prototype snapshot, not owner acceptance of physical terminal or audio
+behavior.
+That temporary preview was removed on 2026-11-30 after its review; it is no
+longer an available artifact.
+
+Added a UI fallback that uses accumulated streamed assistant text when an older
+runtime's completion event omits its final reply. Automatic speech remains
+gated by the persisted explicit opt-in, deduplicated per completed response,
+and stoppable; manual playback remains available. A live host `/api/status`
+response confirmed the serving Python backend omits `brainStatus` while the
+current checkout expects it, so the running server is behind this source tree.
+The root cause of the owner's reported automatic playback failure is still
+not established: no failed Brave request, console error, AudioContext state or
+PipeWire stream was captured during a silent conversational turn. The physical
+Test speaker result is owner-confirmed; conversational playback is not.
+
+Added isolated data validation and grouped data splitting, a local-only
+bounded LoRA/QLoRA runner, registry metadata and a 14-category synthetic
+intelligence evaluation rubric. There are zero consented training rows and no
+training or candidate inference run. This implements a controlled pipeline
+skeleton, not a measured model improvement. No dependency environment or model
+weights were installed.
+
+Read-only model/hardware check: Ollama 0.40.18; `burito-local:latest` is Qwen3
+8.2B Q4_K_M with 8,192 configured tokens (model architecture advertises
+40,960); RTX 5070 showed 930 MiB allocated, 50.16 C and 6% utilization at
+observation; system had 22 GiB RAM available and 62 GiB NVMe space. The model
+was not loaded. Qwen3.5 4B/9B are documented as candidates only; see the
+official links and artifact-size estimates in `INTELLIGENCE_ENGINEERING.md`.
+
+Validation after the changes: Python 3.14: 194 passed; Python 3.11: 185
+passed, 9 skipped for optional integrations; Node: 26 passed; Eve discovery
+passed; source integrity: 179 checked, 0 failed. Python compilation,
+JavaScript and shell syntax, `git diff --check`, and heuristic secret/artifact
+scans passed. The Python 3.14 run emitted one harmless pytest collection
+warning for a helper class named `TestApp`. No commit, push or merge was made.
+
+### 2026-11-30 — overnight continuation
+
+Fixed the Textual reply-controls mount ordering and verified the response
+lifecycle with headless Textual tests. A live local Textual client connected to
+an isolated temporary web runtime, completed two Qwen3.5 4B synthetic turns,
+rendered Play, Stop and Copy controls for both, retained follow-up continuity,
+and deleted the temporary conversation.
+
+Restarted the stale web backend after confirming no active turn. The current
+checkout at `127.0.0.1:8765` now reports current runtime/source-build IDs,
+portable brain and protected identity ready, and Whisper/Piper available. This
+is software readiness only; owner-confirmed physical conversational audio is
+still pending.
+
+Portable storage now rejects a `BURITO_DATA_DIR` override outside the verified
+brain mount when portable mode is selected. Synthetic tests explicitly select
+standalone mode for local fixture directories. Arbitrary portable-mount
+configuration remains unimplemented.
+
+Ollama 0.40.18 benchmarked production Qwen3 8B at 8K/16K/32K, Qwen3.5 4B at
+8K/16K/32K/64K, and Qwen3.5 9B at 8K/16K/32K using synthetic throughput and
+exact-marker recall prompts. Candidates stayed isolated and production alias
+was not changed. The 4B candidate was faster but rejected zero of three
+unsupported project-detail prompts in its cognition evaluation. No candidate
+was promoted. Short-run sampled GPU temperatures peaked at 85.1 C; this is not
+a sustained thermal measurement.
+
+The production-alias 3-trial synthetic cognition run measured creator/model/
+profile 3/3 each, project recall 2/3, unsupported project-detail rejection 0/3,
+short casual naturalness 1/3, and stock-closing avoidance 1/3. Qwen3.5 4B
+scored 3/3 for naturalness/closing avoidance but also 0/3 for unsupported
+detail rejection. Heuristic scoring and tiny samples limit these findings.
+
+One temporary isolated greeting on the production alias used 3,396 aggregate
+input tokens. Measured structured context sizes were 2,035 identity JSON bytes,
+113 preference bytes, 4 owner-profile bytes, 35 conversation-reference bytes
+and 38 transcript-history bytes. Static `instructions.md` is 6,384 bytes;
+web-mode `agent.ts` sets `defaultTools: false`. Ollama 0.40.18 returns 404 for
+`/api/tokenize`, so per-section token counts and the exact composition of the
+earlier 4,011-token turn remain unknown. The interface reports available byte
+groups and marks instruction/tool-schema counts as not itemized.
+
+Full regression: managed Python 3.14, 218 passed; system Python 3.11, 201
+passed and 17 skipped because optional Textual dependencies are not installed
+there; Node, 26 passed; source integrity checked 182 files with zero failures.
+Python compilation, shell syntax, `git diff --check`, and heuristic credential
+scanning of 59 review candidates passed. Private `docs/RYOKU_ENVIRONMENT.md`
+was excluded. No commits, pushes or merges were made. Off-machine backup stays
+deferred; training was not run because there are zero approved examples.
+
+### 2026-11-30 — TUI preview privacy handling
+
+An initial screenshot attempt applied live runtime status through the TUI's
+normal `_apply_runtime_status` method, which intentionally loads the latest
+stored session. The resulting temporary preview therefore displayed existing
+conversation text. The SVG and PNG were deleted immediately; no conversation
+text was copied into source or documentation. This was an accidental read-only
+exposure and is disclosed in `OVERNIGHT_ENGINEERING_REPORT.md`. A replacement
+preview used only synthetic messages and status-only fields, without invoking
+session loading. Future TUI screenshot checks should use a temporary runtime or
+avoid the normal session-resume method.
+
+Re-ran `academy.experiments.intent_classifier` as a bounded CPU synthetic
+experiment: 40 training phrases, 20 held-out phrases, five classes, no random
+seed (deterministic full-batch optimization). Rule baseline scored 0.900
+accuracy / 0.8992 macro F1; logistic regression scored 0.900 / 0.8889. Runtime
+was 1.618 s wall / 1.616 s CPU with reported 440,352 KiB process peak RSS. Two
+held-out question examples were misclassified by the learned model. The
+candidate remains isolated; no validation split existed and the model was not
+deployed.
+
+Session close verification: source integrity after the final report checked 183
+files with zero failures; `git diff --check` passed. The candidate-only
+credential scan covered 60 changed/untracked paths, excluded the private
+Ryoku-environment document, and found no possible matches. Current runtime
+remains ready at loopback; no experimental model is loaded. Session closed at
+20:44 UTC without commit, push or merge.
+
+### 2026-11-30 post-overnight continuation
+
+Session termination review: the prior log records an intentional final close at
+20:44 UTC, approximately 1h20m after its start and before its 6h maximum. No
+context, usage-limit, tool, or runtime termination event is evidenced. Morning
+owner audio acceptance results have not been received in this continuation.
+
+Closed the preview data-exposure path: runtime status application is now
+metadata-only; TUI app instances default to no personal-record access, and the
+interactive launcher is the explicit opt-in. Session listing/resume/create,
+memory and project read paths are guarded. Added a headless Textual test using a
+synthetic backend that would return a private-session sentinel; it verifies
+preview controls do not issue personal-record requests or render conversations.
+No private record endpoint was queried in this continuation.
+
+Added startup configuration for portable deployments using the paired
+`BURITO_BRAIN_MOUNT` and `BURITO_BRAIN_UUID` environment variables. Missing
+expected identity and symlink mount paths fail closed. Tests verify custom
+configuration and missing identity behavior. Updated the intelligence report
+with the full existing measured comparison and explicit “not measured” entries
+for TTFT, total latency, reasoning and tool-selection accuracy. A separate
+synthetic direct-model probe on Qwen3.5 4B passed the missing-detail prompt in
+3/3 trials only when the prompt explicitly stated the absent fields; it bypassed
+the full retrieval runtime. The application score remains 0/3 and the exact
+application failure cause remains unresolved.
+
+Focused results: TUI 19/19 and brain configuration 7/7. Full reruns passed:
+Python 3.14, 223/223; Python 3.11, 204 passed and 19 skipped because its
+environment lacks the optional Textual dependencies; Node, 26/26; source
+integrity, 183 files/0 failures. Python compilation, shell and JavaScript syntax,
+and diff whitespace checks passed. A heuristic credential/artifact scan checked
+61 changed/untracked candidates, excluded the private environment note, and
+found no candidate secrets, databases, recordings or model artifacts.
+Closed HTTP error response bodies in the TUI backend; a focused test passes
+with `ResourceWarning` treated as an error, and the full rerun is warning-free.
+
+The safe live status endpoint remains ready but serves source build
+`e0f98d3a137ea26b`, while this checkout computes `75683c3d9aaf26f5`. It was not
+restarted because that endpoint does not report whether a user turn is active.
+No production conversation API was queried. A source-only recovery checkpoint
+is stored under ignored `.tools/recovery/post-overnight-final/`; it is on the
+same computer and is not an independent backup.
+
+Reviewed known `/tmp/burito-*` benchmark/status artifacts for common
+credential/email patterns without printing values; no markers were found.
+Removed the remaining generated TUI PNG/SVG previews. The active runtime's
+mode-0700 temporary Eve directory contains a mode-0600 runtime authentication
+artifact; its value was not inspected and its directory was left intact while
+the runtime is active. Pattern scanning is limited and cannot rule out all
+personal text in arbitrary artifacts.
+
+### 2026-11-30 — Phase 4B owner speech acceptance and release preparation
+
+The owner physically confirmed that automatic conversational speech works on
+the current web backend, build `9da23435db810501`. This acceptance applies to
+the tested automatic spoken-reply flow only. It does not establish physical
+TUI playback, physical microphone-to-speaker operation in this confirmation,
+quantified human ASR accuracy, or every cancellation/device-failure case. The
+earlier silent turn's precise root cause was not proven.
+
+The release diff includes local Whisper/Piper integration and browser playback
+diagnostics, protected application-level creator attribution, an experimental
+Textual client and crash fixes, configurable fail-closed brain selection,
+synthetic model/retrieval benchmarks, and isolated dataset/SFT research
+scaffolding. The TUI is not physically accepted; arbitrary portable mount
+behavior has not been host-verified; no production fine-tuning has occurred;
+Qwen3 8B remains the production model. Candidate benchmark conclusions and
+limitations are described in `INTELLIGENCE_ENGINEERING.md`.
+
+Final automated checks: Python 3.14, 223 passed and 56 subtests; Python 3.11,
+204 passed, 19 skipped and 56 subtests; Node, 27 passed; source integrity, 183
+files with zero failures. The Python 3.11 skips are optional Textual tests
+because Textual is installed only in the managed Python 3.14 environment.
+Python compilation, JavaScript syntax, shell syntax, and `git diff --check`
+passed. The 27th Node regression covers muted automatic-speech diagnostics.
+Eve discovery and the final credential/private-artifact scan are recorded with
+the release checkpoint after staging review.
